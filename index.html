@@ -629,6 +629,8 @@
   }
   .confirm-message{ font-family:var(--font-ui); font-size:14px; line-height:1.7; margin:0 0 20px; text-align:center; }
   .confirm-actions{ display:flex; gap:10px; }
+  .confirm-input{ display:block; width:100%; margin:-8px 0 18px; text-align:center; font-size:16px; }
+  .confirm-input[hidden]{ display:none; }
   .text-link{
     display:block; margin:12px auto 0; font-family:var(--font-ui); font-size:12px;
     color:rgba(255,255,255,.45); text-decoration:underline;
@@ -1778,6 +1780,7 @@
   <div id="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-message">
     <div class="confirm-card">
       <p class="confirm-message" id="confirm-message"></p>
+      <input type="number" class="post-input confirm-input" id="confirm-input" inputmode="numeric" min="1" hidden />
       <div class="confirm-actions">
         <button class="study-btn" id="confirm-cancel">キャンセル</button>
         <button class="study-btn primary" id="confirm-ok">OK</button>
@@ -2706,11 +2709,24 @@ function showToast(msg){
    ブロックされて常に「キャンセル」扱いになることがあるため、アプリ内で自前表示する */
 let confirmResolve = null;
 function confirmDialog(message, okLabel = 'OK', cancelLabel = 'キャンセル'){
+  document.getElementById('confirm-input').hidden = true;
   document.getElementById('confirm-message').textContent = message;
   document.getElementById('confirm-ok').textContent = okLabel;
   document.getElementById('confirm-cancel').textContent = cancelLabel;
   document.getElementById('confirm-dialog').classList.add('show');
   return new Promise(resolve=>{ confirmResolve = resolve; });
+}
+// 数を1つ入れてもらう確認。入れた数（キャンセルなら null）を返す
+async function numberDialog(message, okLabel, cancelLabel, placeholder){
+  const ok = confirmDialog(message, okLabel, cancelLabel);
+  const input = document.getElementById('confirm-input');
+  input.value = '';
+  input.placeholder = placeholder || '';
+  input.hidden = false;
+  setTimeout(()=> input.focus(), 50);
+  const result = await ok;
+  input.hidden = true;
+  return result ? input.value : null;
 }
 function closeConfirm(result){
   document.getElementById('confirm-dialog').classList.remove('show');
@@ -4432,14 +4448,31 @@ document.getElementById('timer-toggle').addEventListener('click', ()=>{
 });
 
 // タイマーを止めて記録する（「終了して記録」と、アプリに戻ってきたときの「おかえり」から使う）。記録できたら true
-function finishTimerAndRecord(){
-  const seconds = Math.floor(timerElapsedMs() / 1000);
+// 止め忘れで何時間も動いていたときは、そのまま記録せず、実際に勉強した時間を入れてもらう
+// （ログで「19時間」「201時間」などの記録が見つかり、合計や友達の画面の数字が大きくずれていたため）
+const LONG_STUDY_SECONDS = 3 * 60 * 60;
+async function finishTimerAndRecord(){
+  let seconds = Math.floor(timerElapsedMs() / 1000);
   if(seconds < MIN_STUDY_SECONDS){
     showToast('1分未満の学習は記録されません');
     return false;
   }
   const subjectError = timerSubject.error('教科');
   if(subjectError){ showToast(subjectError); return false; }
+  if(seconds > LONG_STUDY_SECONDS){
+    const maxMinutes = Math.floor(seconds / 60);
+    const answer = await numberDialog(
+      `タイマーが ${formatStudyTime(seconds)} 動いていました。止め忘れかも？実際に勉強した時間を「分」で入れてね`,
+      'この時間で記録', 'やめる', `分（例：90）※${maxMinutes}分まで`);
+    if(answer === null){ usageEvent(`長い記録の確認→やめる（${formatStudyTime(seconds)}）`); return false; }
+    const minutes = Math.floor(Number(answer));
+    if(!Number.isFinite(minutes) || minutes < 1 || minutes > maxMinutes){
+      showToast(`1〜${maxMinutes}分の数字を入れてね`);
+      return false;
+    }
+    usageEvent(`長い記録の確認→${minutes}分に直す（${formatStudyTime(seconds)}）`);
+    seconds = minutes * 60;
+  }
   if(!addStudyEntry(timerSubject.id, timerSubject.other, seconds, localDateKey(), 'timer')) return false;
   usageEvent(`タイマー終了して記録（${subjectLabelOf({ subject: timerSubject.id, subjectOther: timerSubject.other })}・${formatStudyTime(seconds)}）`);
   usageAddStudy(seconds);
@@ -4469,7 +4502,7 @@ async function askToFinishTimer(){
     showToast('教科を選んでから「終了して記録」を押してね');
     return true;
   }
-  if(finishTimerAndRecord()) showScreen('record');
+  if(await finishTimerAndRecord()) showScreen('record');
   return true;
 }
 document.addEventListener('visibilitychange', ()=>{

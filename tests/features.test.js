@@ -321,6 +321,45 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
     await ctx.close();
   }
 
+  // ========== 止め忘れで長く動いたタイマー ==========
+  state.section = '長すぎる記録';
+  {
+    const t = await openApp(browser, { name: 'わすれ' });
+    const tp = t.page;
+    await tp.evaluate(() => localStorage.setItem('zonenow_reminder_asked', '1'));
+    await nav(tp, 'record');
+    await tp.click('#timer-subject-chips .chip[data-id="english"]');
+    const startLong = hours => tp.evaluate(h => { timerState.startedAt = Date.now() - h * 3600 * 1000; timerState.accumulatedMs = 0; saveTimer(); renderTimer(); }, hours);
+    const logSeconds = () => tp.evaluate(() => JSON.parse(localStorage.getItem('zonenow_study_log') || '[]').map(e => e.seconds));
+    await startLong(19);
+    await tp.click('#timer-finish'); await tp.waitForTimeout(150);
+    check('3時間を超えると、そのまま記録せずに確かめる', await tp.isVisible('#confirm-input') && (await tp.textContent('#confirm-message')).includes('19時間') && (await logSeconds()).length === 0);
+    await tp.click('#confirm-cancel'); await tp.waitForTimeout(150);
+    check('「やめる」なら記録せず、タイマーはそのまま', (await logSeconds()).length === 0 && await tp.evaluate(() => !!timerState.startedAt));
+    await tp.click('#timer-finish'); await tp.waitForTimeout(150);
+    await tp.fill('#confirm-input', '99999'); await tp.click('#confirm-ok'); await tp.waitForTimeout(150);
+    check('動いていた時間より長い数字は受け付けない', (await logSeconds()).length === 0 && (await toast(tp)).includes('分の数字'));
+    await tp.click('#timer-finish'); await tp.waitForTimeout(150);
+    await tp.fill('#confirm-input', '90'); await tp.click('#confirm-ok'); await tp.waitForTimeout(200);
+    check('入れた時間（90分）で記録する', JSON.stringify(await logSeconds()) === '[5400]', JSON.stringify(await logSeconds()));
+    check('記録したらタイマーは止まる', await tp.evaluate(() => !timerState.startedAt && !timerState.accumulatedMs));
+    await startLong(2);
+    await tp.click('#timer-finish'); await tp.waitForTimeout(200);
+    check('3時間以内なら、確かめずにそのまま記録する', (await logSeconds()).length === 2 && (await logSeconds())[1] >= 7200 && !(await tp.isVisible('#confirm-dialog.show')));
+    // おかえり（アプリに戻ってきたとき）からでも同じく確かめる
+    await startLong(12);
+    await tp.evaluate(() => { askToFinishTimer(); }); await tp.waitForTimeout(150);
+    await tp.click('#confirm-ok'); await tp.waitForTimeout(150);
+    check('おかえりから記録するときも、長ければ確かめる', await tp.isVisible('#confirm-input') && (await tp.textContent('#confirm-message')).includes('12時間'));
+    await tp.fill('#confirm-input', '45'); await tp.click('#confirm-ok'); await tp.waitForTimeout(200);
+    check('おかえりからも入れた時間で記録する', (await logSeconds())[2] === 2700, JSON.stringify(await logSeconds()));
+    await tp.evaluate(() => { confirmDialog('ふつうの確認'); }); await tp.waitForTimeout(50);
+    check('ふつうの確認では入力欄を出さない', !(await tp.isVisible('#confirm-input')));
+    await tp.click('#confirm-cancel');
+    check('エラーなし（長すぎる記録）', !t.errors.length, t.errors.join(' / '));
+    await t.context.close();
+  }
+
   // ========== iPhoneでホーム画面追加の案内 ==========
   state.section = 'iPhoneの案内';
   const iphoneUa = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';

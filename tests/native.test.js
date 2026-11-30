@@ -68,6 +68,26 @@ async function open(browser, native, { reminderAsked = true } = {}) {
   await p.evaluate(() => { const r = JSON.parse(localStorage.getItem('zonenow_reminder')); r.plan[localDateKey()] = Date.now() - 60000; localStorage.setItem('zonenow_reminder', JSON.stringify(r)); });
   await p.evaluate(() => applyReminder({ silent: true }));
   check('今日の分が過ぎていたら、今日はもう予約しない', await p.evaluate(() => !window.__ln.scheduled.some(n => new Date(n.schedule.at).toDateString() === new Date().toDateString())));
+  // 文面にその人の数字を入れる（今日と明日の分）
+  const bodies = await p.evaluate(() => ({
+    todayStreak: reminderBodyFor(0, { today: 0, streak: 3 }),
+    todayDone: reminderBodyFor(0, { today: 600, streak: 4 }),
+    tomorrowAfterDone: reminderBodyFor(1, { today: 600, streak: 4 }),
+    later: reminderBodyFor(5, { today: 600, streak: 4 }),
+    noStreak: reminderBodyFor(0, { today: 0, streak: 0 }),
+  }));
+  check('連続中で今日まだなら「連続3日がとぎれちゃう」', bodies.todayStreak.includes('連続3日がとぎれちゃう'), bodies.todayStreak);
+  check('今日もう勉強したら、今日の分は送らない', bodies.todayDone === null);
+  check('今日勉強したら、明日の分は「連続5日目に挑戦」', bodies.tomorrowAfterDone.includes('連続5日目'), bodies.tomorrowAfterDone);
+  check('それより先の日と、連続がないときは、いつもの文面', await p.evaluate(bs => bs.every(b => REMINDER_MESSAGES.includes(b)), [bodies.later, bodies.noStreak]), JSON.stringify(bodies));
+  // 記録したら予約を入れ直し、今日の分は消す
+  await p.evaluate(() => { const r = JSON.parse(localStorage.getItem('zonenow_reminder')); r.plan[localDateKey()] = Math.min(Date.now() + 5 * 60000, new Date().setHours(23, 59, 0, 0)); localStorage.setItem('zonenow_reminder', JSON.stringify(r)); });
+  await p.evaluate(() => applyReminder({ silent: true }));
+  const todayBefore = await p.evaluate(() => window.__ln.scheduled.filter(n => new Date(n.schedule.at).toDateString() === new Date().toDateString()).length);
+  await p.evaluate(() => addStudyEntry('math', '', 600, localDateKey(), 'manual'));
+  await p.waitForTimeout(100);
+  const todayAfter = await p.evaluate(() => window.__ln.scheduled.filter(n => new Date(n.schedule.at).toDateString() === new Date().toDateString()).length);
+  check('今日勉強を記録すると、今日のリマインドは取り消す', todayBefore === 1 && todayAfter === 0, `${todayBefore}→${todayAfter}`);
   await p.click('#reminder-toggle'); await p.waitForTimeout(200);
   check('オフにすると予約を消す', await p.evaluate(() => window.__ln.scheduled.length === 0) && (await p.textContent('#reminder-toggle')) === 'オンにする');
   await p.evaluate(() => { window.__ln.permission = 'denied'; });
@@ -131,7 +151,8 @@ async function open(browser, native, { reminderAsked = true } = {}) {
   check('ウェブでは勉強リマインドを出さない（端末の通知が使えない）', !(await web.page.isVisible('#settings-reminder-section')));
   await web.page.waitForTimeout(1200);
   check('ウェブでは勉強リマインドをすすめない', !(await web.page.$eval('#confirm-dialog', el => el.classList.contains('show'))));
-  check('iPhoneのSafariでは「ホーム画面に追加」を案内する', await web.page.$eval('#install-banner', el => el.classList.contains('show')));
+  for (let k = 1; k <= 3; k++) { await web.page.evaluate(k => { const s = document.querySelectorAll('#feed .short-slide')[k]; document.getElementById('feed').scrollTo({ top: s.offsetTop }); }, k); await web.page.waitForTimeout(250); }
+  check('iPhoneのSafariでは（動画を何本か見たら）「ホーム画面に追加」を案内する', await web.page.$eval('#install-banner', el => el.classList.contains('show')));
   check('共有リンクは今のページのURL', await web.page.evaluate(() => shareUrlOf(VIDEOS[0]).startsWith(location.origin) && shareUrlOf(VIDEOS[0]).includes('?v=')));
   check('エラーなし', !web.errors.length, web.errors.join(' / '));
   await web.context.close();

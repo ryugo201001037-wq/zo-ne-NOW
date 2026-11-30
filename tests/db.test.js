@@ -249,6 +249,26 @@ as(A, `delete from follows where followee_id = '${B}'`);
 check('フォローを外すと友達ではなくなる', friendsOf(A).out === '' && friendsOf(B).out === '');
 psql(`delete from auth.users where id = '${E}'; delete from study_logs where id in ('fr1', 'fr2', 'fr3');`);
 
+state.section = '友達招待';
+const F = '66666666-6666-6666-6666-666666666666', G = '77777777-7777-7777-7777-777777777777';
+psql(`insert into auth.users values ('${F}'), ('${G}') on conflict do nothing; insert into profiles (id, name, grade) values ('${F}', 'ふみ', 'high2'), ('${G}', 'ごう', 'high2') on conflict do nothing;`);
+const codeF = as(F, 'select public.my_invite_code()');
+check('自分の招待の合言葉を作れる', codeF.ok && /^[0-9a-f]{12}$/.test(codeF.out), codeF.out || codeF.err);
+check('何度呼んでも同じ合言葉', as(F, 'select public.my_invite_code()').out === codeF.out);
+check('人によって合言葉は違う', as(G, 'select public.my_invite_code()').out !== codeF.out);
+check('招待の表は直接は読めない（他人の合言葉をのぞけない）', as(G, 'select count(*) from invites').out === '0');
+check('ログインしていないと合言葉は作れない', !as(null, 'select public.my_invite_code()').ok);
+check('自分の合言葉では何も起きない', as(F, `select * from public.accept_invite('${codeF.out}')`).out === '' && as(F, 'select count(*) from follows').out === '0');
+check('違う合言葉では何も起きない', as(G, `select * from public.accept_invite('nope-nope-nope')`).out === '' && as(G, 'select count(*) from follows').out === '0');
+const acc = as(G, `select id, name from public.accept_invite('${codeF.out}')`);
+check('招待リンクから始めると、招待した人のIDと名前が返る', acc.ok && acc.out === `${F}|ふみ`, acc.out || acc.err);
+check('お互いにフォローになり、友達になる', friendsOf(G).out.startsWith('ふみ') && friendsOf(F).out.startsWith('ごう'), friendsOf(G).out + ' / ' + friendsOf(F).out);
+check('招待した人には「フォローされました」の通知が届く', as(F, `select count(*) from notifications where type = 'follow' and actor_id = '${G}'`).out === '1');
+check('もう一度開いても、エラーにならず同じ結果', as(G, `select id from public.accept_invite('${codeF.out}')`).out === F && psql(`select count(*) from follows where (follower_id, followee_id) in (('${F}', '${G}'), ('${G}', '${F}'))`) === '2');
+check('ログインしていないと使えない', !as(null, `select * from public.accept_invite('${codeF.out}')`).ok);
+psql(`delete from auth.users where id in ('${F}', '${G}');`);
+check('退会すると合言葉も消える', psql('select count(*) from invites') === '0');
+
 state.section = 'タグの直し';
 psql(`insert into posts (user_id, creator, title, grade, media_type, media_paths, duration, hashtags) values
   ('${B}', 'ひかる', 'tag1', 'high1', 'video', array['${B}/t1/0.mp4'], 10, array['One','Card','English']),

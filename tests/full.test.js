@@ -54,7 +54,7 @@ const { check, state, report } = createChecker();
   const ids = await evalq(() => [...document.querySelectorAll('#feed .short-slide')].map(s => s.dataset.id));
   check('動画が並ぶ', ids.length >= 10, ids.length);
   check('同じ動画が連続しない', !ids.some((id, i) => i && ids[i - 1] === id));
-  check('通知ベルはホームに無い（ふだん出ているのは検索だけ）', (await page.$$eval('#feed-topbar button', bs => bs.filter(b => !b.hidden).map(b => b.id))).join() === 'search-open-btn');
+  check('通知ベルはホームに無い（ふだん出ているのは、連続記録と検索だけ）', (await page.$$eval('#feed-topbar button', bs => bs.filter(b => !b.hidden).map(b => b.id))).join() === 'feed-streak,search-open-btn');
   const unitInBadges = await evalq(() => [...document.querySelectorAll('#feed .short-slide')].some(sl => {
     const v = VIDEOS.find(x => x.id === sl.dataset.id);
     return v.unit && [...sl.querySelectorAll('.short-top .badge')].some(b => b.textContent === v.unit);
@@ -275,6 +275,8 @@ const { check, state, report } = createChecker();
 
   // ===== C. 勉強の催促 =====
   state.section = '勉強の催促';
+  // （まだ記録がない人への「まず5分だけ」は、ここではもう見せた扱いにする。別のテストで確かめる）
+  await evalq(() => localStorage.setItem('zonenow_first_try_shown', 'true'));
   for (let i = 1; i <= 14; i++) await scrollFeed(i);
   check('14本目まではまだ出ない', !(await shown('#study-nudge')));
   const media = await evalq(() => {
@@ -667,7 +669,11 @@ const { check, state, report } = createChecker();
   await page.waitForTimeout(200);
   check('長時間でもタイマーは止まらない（上限なし）', (await page.textContent('#timer-toggle')) === '一時停止' && (await page.textContent('#timer-display')).startsWith('20:'));
   await page.click('#timer-finish');
-  check('長時間でもそのまま記録できる', (await toast()).includes('20時間'), await toast());
+  // 3時間を超えると止め忘れかもしれないので、実際の時間を入れてもらう（本当に勉強したなら、その時間を入れれば記録できる）
+  check('長時間のときは、実際に勉強した時間を確かめる', await page.isVisible('#confirm-input'));
+  await page.fill('#confirm-input', '1200');
+  await page.click('#confirm-ok');
+  check('長時間でも、入れた時間で記録できる', (await toast()).includes('20時間'), await toast());
   await nav('profile');
   check('プロフィールとアイコンが残る', (await page.textContent('#profile-grade')) === '浪人生' && !!(await page.$('#profile-avatar img')));
   await page.waitForTimeout(300);

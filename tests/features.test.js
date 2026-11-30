@@ -55,7 +55,9 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
   await page.waitForTimeout(200);
 
   state.section = '連続記録';
-  await nav(page, 'record');
+  check('ホームの左上に、連続日数と今日の時間（今日はまだ0分）', (await page.textContent('#feed-streak')) === '連続2日・今日はまだ0分' && await page.isVisible('#feed-streak'), await page.textContent('#feed-streak'));
+  await page.click('#feed-streak'); await page.waitForTimeout(200);
+  check('押すと記録の画面', (await active(page)) === 'record-screen');
   check('目標の欄はない', !(await page.$('#goal-select')) && !(await page.$('#goal-bar')));
   check('連続日数（昨日まで2日）', (await page.textContent('#streak-badge')).includes('連続2日'));
   await page.click('#manual-subject-chips .chip[data-id="english"]');
@@ -63,6 +65,9 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
   await page.click('#manual-add');
   await page.waitForTimeout(150);
   check('今日も勉強して連続3日', (await page.textContent('#streak-badge')).includes('連続3日'));
+  await nav(page, 'home');
+  check('ホームの表示も「連続3日・今日1時間」に変わる', (await page.textContent('#feed-streak')) === '連続3日・今日1時間', await page.textContent('#feed-streak'));
+  await nav(page, 'record');
   const notes2 = await page.evaluate(() => JSON.parse(localStorage.getItem('zonenow_notifications')).map(n => n.text));
   check('連続3日の通知', notes2.length === 1 && notes2[0].includes('3日連続'), notes2.join(' / '));
   check('新しい通知の印（プロフィール）', await page.$eval('.screen.active .nav-btn[data-nav="profile"]', el => el.classList.contains('has-unread')));
@@ -150,6 +155,8 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
   {
     const g = await openApp(browser, { name: 'ガチャ' });
     const gp = g.page;
+    // （はじめての記録のごほうびは、別のテストで確かめる）
+    await gp.evaluate(() => localStorage.setItem('zonenow_first_record_bonus', 'true'));
     const studyFor = async minutes => {
       await gp.evaluate(m => { timerState.startedAt = Date.now() - m * 60 * 1000; saveTimer(); renderTimer(); }, minutes);
       await gp.click('#timer-finish'); await gp.waitForTimeout(150);
@@ -259,14 +266,159 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
     await f.context.close();
   }
 
+  // ========== 動画が多いときの重さ対策 ==========
+  state.section = '動画が多いとき';
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await ctx.addInitScript(() => {
+      window.ZONENOW_CONFIG = Object.assign({}, window.ZONENOW_CONFIG, { feedTrimWaitMs: 100 });
+      localStorage.setItem('zonenow_profile', JSON.stringify({ name: 'おおい', grade: 'high1', createdAt: 1 }));
+      localStorage.setItem('zonenow_reminder_asked', '1');
+    });
+    const pg = await ctx.newPage();
+    const errs = [];
+    pg.on('pageerror', e => errs.push(e.message));
+    await pg.goto(APP_URL); await pg.waitForTimeout(400);
+    await pg.evaluate(() => {
+      const base = VIDEOS[0];
+      for (let i = 0; i < 200; i++) VIDEOS.push({ ...base, id: 'many' + i, title: 'たくさん' + i, hashtags: ['たくさん'], cloud: false });
+      renderResults();
+      renderFeed();
+    });
+    check('検索の一覧は、最初は60本だけ並べる', (await pg.$$('#result-grid .result-card')).length === 60);
+    await pg.click('#search-open-btn'); await pg.waitForTimeout(200);
+    await pg.fill('#search-input', 'たくさん'); await pg.waitForTimeout(150);
+    check('件数は全部の数を出す', (await pg.textContent('#result-count')) === '200件の動画');
+    for (let i = 0; i < 6; i++) { await pg.evaluate(() => { const g = document.querySelector('#search-screen .result-card:last-child'); g.scrollIntoView(); }); await pg.waitForTimeout(150); }
+    check('下まで見ると、続きを足して全部出す', (await pg.$$('#result-grid .result-card')).length === 200, String((await pg.$$('#result-grid .result-card')).length));
+    const ids = await pg.$$eval('#result-grid .result-card', cs => cs.map(c => c.dataset.id));
+    check('足したカードも重ならない（同じ動画が2回出ない）', new Set(ids).size === ids.length);
+    await pg.click('#result-grid .result-card:nth-child(70)'); await pg.waitForTimeout(300);
+    check('足したカードを押しても、その動画が開く', (await active(pg)) === 'home-screen' && await pg.evaluate(id => currentSlide && currentSlide.dataset.id === id, ids[69]));
+    // プロフィール：自分の投稿が多くても、最初は60本だけ並べる。開いたときの一覧再生は、まだ並べていない分も含めて全部
+    await pg.evaluate(() => { const base = VIDEOS[0]; for (let i = 0; i < 90; i++) VIDEOS.push({ ...base, id: 'mine' + i, title: '自分の' + i, own: true, createdAt: 1e12 - i, cloud: false }); });
+    await pg.click('.screen.active [data-nav="profile"]'); await pg.waitForTimeout(300);
+    check('プロフィールの投稿も、最初は60本だけ並べる', (await pg.$$('#profile-grid .result-card')).length === 60);
+    await pg.click('#profile-grid .result-card'); await pg.waitForTimeout(400);
+    check('プロフィールから開くと、まだ並べていない分も含めて全部を順番に見られる', await pg.evaluate(() => document.querySelectorAll('#feed .short-slide').length === 90 && currentSlide.dataset.id === 'mine0'));
+    await pg.click('#feed-list-back'); await pg.waitForTimeout(300);
+    await pg.click('.screen.active [data-nav="home"]'); await pg.waitForTimeout(300);
+    // フィード：何本見ても、見終わった動画は上に5本だけ残す（画面の部品がたまって重くならないように）
+    await pg.evaluate(() => renderFeed()); await pg.waitForTimeout(200);
+    await pg.evaluate(() => { document.getElementById('study-nudge').remove(); window.openStudyNudge = () => {}; });
+    const seen = [];
+    for (let i = 0; i < 25; i++) {
+      await pg.evaluate(() => { const f = document.getElementById('feed'); f.scrollBy(0, f.clientHeight); });
+      await pg.waitForTimeout(80);
+      seen.push(await pg.evaluate(() => currentSlide && currentSlide.dataset.id));
+    }
+    await pg.waitForTimeout(500);
+    const after = await pg.evaluate(() => {
+      const slides = [...document.querySelectorAll('#feed .short-slide')];
+      const f = document.getElementById('feed');
+      return { count: slides.length, index: slides.indexOf(currentSlide), id: currentSlide.dataset.id, inView: Math.abs(currentSlide.offsetTop - f.scrollTop) < 2 };
+    });
+    check('見終わった動画は上に5本だけ残して片づける', after.index === 5 && after.count < 20, JSON.stringify(after));
+    check('片づけても、今の動画がそのまま映っている', after.inView && after.id === seen[seen.length - 1], JSON.stringify(after));
+    await pg.evaluate(() => { const f = document.getElementById('feed'); f.scrollBy(0, f.clientHeight); }); await pg.waitForTimeout(300);
+    check('片づけたあとも、続けて次の動画へ進める', await pg.evaluate(() => [...document.querySelectorAll('#feed .short-slide')].indexOf(currentSlide) === 6));
+    await pg.evaluate(() => { const f = document.getElementById('feed'); f.scrollBy(0, -f.clientHeight); }); await pg.waitForTimeout(300);
+    check('少し前の動画には戻れる', await pg.evaluate(() => [...document.querySelectorAll('#feed .short-slide')].indexOf(currentSlide) === 5));
+    check('エラーなし（動画が多いとき）', !errs.length, errs.join(' / '));
+    await ctx.close();
+  }
+
+  // ========== まだ記録がない人への「まずは5分だけ」 ==========
+  state.section = 'はじめての5分';
+  {
+    const scrollTo = (pg, k) => pg.evaluate(k => { const s = document.querySelectorAll('#feed .short-slide')[k]; document.getElementById('feed').scrollTo({ top: s.offsetTop }); }, k).then(() => pg.waitForTimeout(250));
+    const f1 = await openApp(browser, { name: 'はじめ' });
+    const fp = f1.page;
+    await fp.evaluate(() => localStorage.setItem('zonenow_reminder_asked', '1'));
+    for (let k = 1; k <= 4; k++) await scrollTo(fp, k);
+    check('4本目まではまだ出ない', !(await fp.$eval('#study-nudge', el => el.classList.contains('show'))));
+    await scrollTo(fp, 5);
+    check('記録がないまま5本見たら「まずは5分だけ」', await fp.$eval('#study-nudge', el => el.classList.contains('show')) && (await fp.textContent('#nudge-title')).includes('5分だけ'));
+    check('はじめての記録でガチャ1回プレゼントと伝える', (await fp.textContent('#nudge-perk')).includes('プレゼント') && await fp.isVisible('#nudge-perk'));
+    check('ボタンは「5分だけやってみる」', (await fp.textContent('#nudge-start')) === '5分だけやってみる');
+    await fp.click('#nudge-start'); await fp.waitForTimeout(200);
+    check('押すとタイマーが動き、記録の画面へ', (await active(fp)) === 'record-screen' && (await fp.textContent('#timer-toggle')) === '一時停止');
+    check('教科を選ぶよう伝える', (await toast(fp)).includes('教科を選んで'));
+    await fp.click('#timer-subject-chips .chip[data-id="math"]');
+    await fp.evaluate(() => { timerState.startedAt = Date.now() - 6 * 60 * 1000; saveTimer(); });
+    const spinsBefore = await fp.evaluate(() => loadGacha().spins);
+    await fp.click('#timer-finish'); await fp.waitForTimeout(200);
+    check('はじめてのタイマーの記録で、ガチャがいつもより1回多くもらえる（5分→1回＋ごほうび1回）', (await fp.evaluate(() => loadGacha().spins)) === spinsBefore + 2 && (await toast(fp)).includes('ガチャ2回分'), await toast(fp));
+    await fp.click('#timer-toggle'); await fp.evaluate(() => { timerState.startedAt = Date.now() - 6 * 60 * 1000; saveTimer(); });
+    await fp.click('#timer-finish'); await fp.waitForTimeout(200);
+    check('ごほうびは1回だけ（2回目はふつう）', (await fp.evaluate(() => loadGacha().spins)) === spinsBefore + 3);
+    await fp.reload(); await fp.waitForTimeout(400);
+    await fp.evaluate(() => { localStorage.removeItem('zonenow_study_log'); });
+    for (let k = 1; k <= 6; k++) await scrollTo(fp, k);
+    check('「まずは5分だけ」は1回しか出さない', !(await fp.$eval('#study-nudge', el => el.classList.contains('show'))));
+    check('エラーなし（はじめての5分）', !f1.errors.length, f1.errors.join(' / '));
+    await f1.context.close();
+    // もう記録がある人には出さない
+    const f2 = await openApp(browser, { name: 'きろく', log: [entry('x1', 'math', 20, 1)] });
+    await f2.page.evaluate(() => localStorage.setItem('zonenow_reminder_asked', '1'));
+    for (let k = 1; k <= 6; k++) await scrollTo(f2.page, k);
+    check('もう記録がある人には出さない', !(await f2.page.$eval('#study-nudge', el => el.classList.contains('show'))));
+    await f2.context.close();
+  }
+
+  // ========== 止め忘れで長く動いたタイマー ==========
+  state.section = '長すぎる記録';
+  {
+    const t = await openApp(browser, { name: 'わすれ' });
+    const tp = t.page;
+    await tp.evaluate(() => localStorage.setItem('zonenow_reminder_asked', '1'));
+    await nav(tp, 'record');
+    await tp.click('#timer-subject-chips .chip[data-id="english"]');
+    const startLong = hours => tp.evaluate(h => { timerState.startedAt = Date.now() - h * 3600 * 1000; timerState.accumulatedMs = 0; saveTimer(); renderTimer(); }, hours);
+    const logSeconds = () => tp.evaluate(() => JSON.parse(localStorage.getItem('zonenow_study_log') || '[]').map(e => e.seconds));
+    await startLong(19);
+    await tp.click('#timer-finish'); await tp.waitForTimeout(150);
+    check('3時間を超えると、そのまま記録せずに確かめる', await tp.isVisible('#confirm-input') && (await tp.textContent('#confirm-message')).includes('19時間') && (await logSeconds()).length === 0);
+    await tp.click('#confirm-cancel'); await tp.waitForTimeout(150);
+    check('「やめる」なら記録せず、タイマーはそのまま', (await logSeconds()).length === 0 && await tp.evaluate(() => !!timerState.startedAt));
+    await tp.click('#timer-finish'); await tp.waitForTimeout(150);
+    await tp.fill('#confirm-input', '99999'); await tp.click('#confirm-ok'); await tp.waitForTimeout(150);
+    check('動いていた時間より長い数字は受け付けない', (await logSeconds()).length === 0 && (await toast(tp)).includes('分の数字'));
+    await tp.click('#timer-finish'); await tp.waitForTimeout(150);
+    await tp.fill('#confirm-input', '90'); await tp.click('#confirm-ok'); await tp.waitForTimeout(200);
+    check('入れた時間（90分）で記録する', JSON.stringify(await logSeconds()) === '[5400]', JSON.stringify(await logSeconds()));
+    check('記録したらタイマーは止まる', await tp.evaluate(() => !timerState.startedAt && !timerState.accumulatedMs));
+    await startLong(2);
+    await tp.click('#timer-finish'); await tp.waitForTimeout(200);
+    check('3時間以内なら、確かめずにそのまま記録する', (await logSeconds()).length === 2 && (await logSeconds())[1] >= 7200 && !(await tp.isVisible('#confirm-dialog.show')));
+    // おかえり（アプリに戻ってきたとき）からでも同じく確かめる
+    await startLong(12);
+    await tp.evaluate(() => { askToFinishTimer(); }); await tp.waitForTimeout(150);
+    await tp.click('#confirm-ok'); await tp.waitForTimeout(150);
+    check('おかえりから記録するときも、長ければ確かめる', await tp.isVisible('#confirm-input') && (await tp.textContent('#confirm-message')).includes('12時間'));
+    await tp.fill('#confirm-input', '45'); await tp.click('#confirm-ok'); await tp.waitForTimeout(200);
+    check('おかえりからも入れた時間で記録する', (await logSeconds())[2] === 2700, JSON.stringify(await logSeconds()));
+    await tp.evaluate(() => { confirmDialog('ふつうの確認'); }); await tp.waitForTimeout(50);
+    check('ふつうの確認では入力欄を出さない', !(await tp.isVisible('#confirm-input')));
+    await tp.click('#confirm-cancel');
+    check('エラーなし（長すぎる記録）', !t.errors.length, t.errors.join(' / '));
+    await t.context.close();
+  }
+
   // ========== iPhoneでホーム画面追加の案内 ==========
   state.section = 'iPhoneの案内';
   const iphoneUa = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
   const d = await openApp(browser, { name: 'アイ', ua: iphoneUa });
-  check('iPhoneのSafariではやり方を案内', await d.page.$eval('#install-banner', el => el.classList.contains('show')) && (await d.page.textContent('#install-banner')).includes('ホーム画面に追加'));
+  const bannerShown = () => d.page.$eval('#install-banner', el => el.classList.contains('show'));
+  const swipe = k => d.page.evaluate(k => { const s = document.querySelectorAll('#feed .short-slide')[k]; document.getElementById('feed').scrollTo({ top: s.offsetTop }); }, k).then(() => d.page.waitForTimeout(250));
+  check('開いてすぐには出さない（まだ使うか決めていないので）', !(await bannerShown()));
+  for (let k = 1; k <= 3; k++) await swipe(k);
+  check('動画を3本見たら、iPhoneのSafariではやり方を案内', await bannerShown() && (await d.page.textContent('#install-banner')).includes('ホーム画面に追加'));
+  check('案内にはアプリのアイコンを出す', await d.page.$eval('#install-banner .ib-icon', el => el.tagName === 'IMG' && el.naturalWidth > 0));
   await d.page.click('#install-close');
   await d.page.reload(); await d.page.waitForTimeout(300);
-  check('閉じたらもう出さない', !(await d.page.$eval('#install-banner', el => el.classList.contains('show'))));
+  for (let k = 1; k <= 4; k++) await swipe(k);
+  check('閉じたらもう出さない', !(await bannerShown()));
   await d.context.close();
   const e = await openApp(browser, { name: 'アン' });
   check('iPhone以外では出さない', !(await e.page.$eval('#install-banner', el => el.classList.contains('show'))));

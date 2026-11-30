@@ -409,10 +409,16 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
   state.section = 'iPhoneの案内';
   const iphoneUa = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
   const d = await openApp(browser, { name: 'アイ', ua: iphoneUa });
-  check('iPhoneのSafariではやり方を案内', await d.page.$eval('#install-banner', el => el.classList.contains('show')) && (await d.page.textContent('#install-banner')).includes('ホーム画面に追加'));
+  const bannerShown = () => d.page.$eval('#install-banner', el => el.classList.contains('show'));
+  const swipe = k => d.page.evaluate(k => { const s = document.querySelectorAll('#feed .short-slide')[k]; document.getElementById('feed').scrollTo({ top: s.offsetTop }); }, k).then(() => d.page.waitForTimeout(250));
+  check('開いてすぐには出さない（まだ使うか決めていないので）', !(await bannerShown()));
+  for (let k = 1; k <= 3; k++) await swipe(k);
+  check('動画を3本見たら、iPhoneのSafariではやり方を案内', await bannerShown() && (await d.page.textContent('#install-banner')).includes('ホーム画面に追加'));
+  check('案内にはアプリのアイコンを出す', await d.page.$eval('#install-banner .ib-icon', el => el.tagName === 'IMG' && el.naturalWidth > 0));
   await d.page.click('#install-close');
   await d.page.reload(); await d.page.waitForTimeout(300);
-  check('閉じたらもう出さない', !(await d.page.$eval('#install-banner', el => el.classList.contains('show'))));
+  for (let k = 1; k <= 4; k++) await swipe(k);
+  check('閉じたらもう出さない', !(await bannerShown()));
   await d.context.close();
   const e = await openApp(browser, { name: 'アン' });
   check('iPhone以外では出さない', !(await e.page.$eval('#install-banner', el => el.classList.contains('show'))));

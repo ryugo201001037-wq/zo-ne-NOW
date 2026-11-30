@@ -151,7 +151,8 @@ async function open(browser, native, { reminderAsked = true } = {}) {
   check('ウェブでは勉強リマインドを出さない（端末の通知が使えない）', !(await web.page.isVisible('#settings-reminder-section')));
   await web.page.waitForTimeout(1200);
   check('ウェブでは勉強リマインドをすすめない', !(await web.page.$eval('#confirm-dialog', el => el.classList.contains('show'))));
-  check('iPhoneのSafariでは「ホーム画面に追加」を案内する', await web.page.$eval('#install-banner', el => el.classList.contains('show')));
+  for (let k = 1; k <= 3; k++) { await web.page.evaluate(k => { const s = document.querySelectorAll('#feed .short-slide')[k]; document.getElementById('feed').scrollTo({ top: s.offsetTop }); }, k); await web.page.waitForTimeout(250); }
+  check('iPhoneのSafariでは（動画を何本か見たら）「ホーム画面に追加」を案内する', await web.page.$eval('#install-banner', el => el.classList.contains('show')));
   check('共有リンクは今のページのURL', await web.page.evaluate(() => shareUrlOf(VIDEOS[0]).startsWith(location.origin) && shareUrlOf(VIDEOS[0]).includes('?v=')));
   check('エラーなし', !web.errors.length, web.errors.join(' / '));
   await web.context.close();

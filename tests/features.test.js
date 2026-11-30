@@ -259,6 +259,68 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
     await f.context.close();
   }
 
+  // ========== 動画が多いときの重さ対策 ==========
+  state.section = '動画が多いとき';
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await ctx.addInitScript(() => {
+      window.ZONENOW_CONFIG = Object.assign({}, window.ZONENOW_CONFIG, { feedTrimWaitMs: 100 });
+      localStorage.setItem('zonenow_profile', JSON.stringify({ name: 'おおい', grade: 'high1', createdAt: 1 }));
+      localStorage.setItem('zonenow_reminder_asked', '1');
+    });
+    const pg = await ctx.newPage();
+    const errs = [];
+    pg.on('pageerror', e => errs.push(e.message));
+    await pg.goto(APP_URL); await pg.waitForTimeout(400);
+    await pg.evaluate(() => {
+      const base = VIDEOS[0];
+      for (let i = 0; i < 200; i++) VIDEOS.push({ ...base, id: 'many' + i, title: 'たくさん' + i, hashtags: ['たくさん'], cloud: false });
+      renderResults();
+      renderFeed();
+    });
+    check('検索の一覧は、最初は60本だけ並べる', (await pg.$$('#result-grid .result-card')).length === 60);
+    await pg.click('#search-open-btn'); await pg.waitForTimeout(200);
+    await pg.fill('#search-input', 'たくさん'); await pg.waitForTimeout(150);
+    check('件数は全部の数を出す', (await pg.textContent('#result-count')) === '200件の動画');
+    for (let i = 0; i < 6; i++) { await pg.evaluate(() => { const g = document.querySelector('#search-screen .result-card:last-child'); g.scrollIntoView(); }); await pg.waitForTimeout(150); }
+    check('下まで見ると、続きを足して全部出す', (await pg.$$('#result-grid .result-card')).length === 200, String((await pg.$$('#result-grid .result-card')).length));
+    const ids = await pg.$$eval('#result-grid .result-card', cs => cs.map(c => c.dataset.id));
+    check('足したカードも重ならない（同じ動画が2回出ない）', new Set(ids).size === ids.length);
+    await pg.click('#result-grid .result-card:nth-child(70)'); await pg.waitForTimeout(300);
+    check('足したカードを押しても、その動画が開く', (await active(pg)) === 'home-screen' && await pg.evaluate(id => currentSlide && currentSlide.dataset.id === id, ids[69]));
+    // プロフィール：自分の投稿が多くても、最初は60本だけ並べる。開いたときの一覧再生は、まだ並べていない分も含めて全部
+    await pg.evaluate(() => { const base = VIDEOS[0]; for (let i = 0; i < 90; i++) VIDEOS.push({ ...base, id: 'mine' + i, title: '自分の' + i, own: true, createdAt: 1e12 - i, cloud: false }); });
+    await pg.click('.screen.active [data-nav="profile"]'); await pg.waitForTimeout(300);
+    check('プロフィールの投稿も、最初は60本だけ並べる', (await pg.$$('#profile-grid .result-card')).length === 60);
+    await pg.click('#profile-grid .result-card'); await pg.waitForTimeout(400);
+    check('プロフィールから開くと、まだ並べていない分も含めて全部を順番に見られる', await pg.evaluate(() => document.querySelectorAll('#feed .short-slide').length === 90 && currentSlide.dataset.id === 'mine0'));
+    await pg.click('#feed-list-back'); await pg.waitForTimeout(300);
+    await pg.click('.screen.active [data-nav="home"]'); await pg.waitForTimeout(300);
+    // フィード：何本見ても、見終わった動画は上に5本だけ残す（画面の部品がたまって重くならないように）
+    await pg.evaluate(() => renderFeed()); await pg.waitForTimeout(200);
+    await pg.evaluate(() => { document.getElementById('study-nudge').remove(); window.openStudyNudge = () => {}; });
+    const seen = [];
+    for (let i = 0; i < 25; i++) {
+      await pg.evaluate(() => { const f = document.getElementById('feed'); f.scrollBy(0, f.clientHeight); });
+      await pg.waitForTimeout(80);
+      seen.push(await pg.evaluate(() => currentSlide && currentSlide.dataset.id));
+    }
+    await pg.waitForTimeout(500);
+    const after = await pg.evaluate(() => {
+      const slides = [...document.querySelectorAll('#feed .short-slide')];
+      const f = document.getElementById('feed');
+      return { count: slides.length, index: slides.indexOf(currentSlide), id: currentSlide.dataset.id, inView: Math.abs(currentSlide.offsetTop - f.scrollTop) < 2 };
+    });
+    check('見終わった動画は上に5本だけ残して片づける', after.index === 5 && after.count < 20, JSON.stringify(after));
+    check('片づけても、今の動画がそのまま映っている', after.inView && after.id === seen[seen.length - 1], JSON.stringify(after));
+    await pg.evaluate(() => { const f = document.getElementById('feed'); f.scrollBy(0, f.clientHeight); }); await pg.waitForTimeout(300);
+    check('片づけたあとも、続けて次の動画へ進める', await pg.evaluate(() => [...document.querySelectorAll('#feed .short-slide')].indexOf(currentSlide) === 6));
+    await pg.evaluate(() => { const f = document.getElementById('feed'); f.scrollBy(0, -f.clientHeight); }); await pg.waitForTimeout(300);
+    check('少し前の動画には戻れる', await pg.evaluate(() => [...document.querySelectorAll('#feed .short-slide')].indexOf(currentSlide) === 5));
+    check('エラーなし（動画が多いとき）', !errs.length, errs.join(' / '));
+    await ctx.close();
+  }
+
   // ========== iPhoneでホーム画面追加の案内 ==========
   state.section = 'iPhoneの案内';
   const iphoneUa = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';

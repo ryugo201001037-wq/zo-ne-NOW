@@ -2550,8 +2550,21 @@ async function deleteCloudAccount(){
 // ---- 表示しない動画・クリエイター（「興味なし」） ----
 const HIDDEN_VIDEOS_KEY = 'zonenow_hidden_videos';
 const BLOCKED_CREATORS_KEY = 'zonenow_blocked_creators';
+// 動画が多いと1回の表示で何百回も呼ばれるので、保存データは中身が変わったときだけ読み直す
+const storedSetCache = new Map();
+function storedSet(key){
+  let raw = null;
+  try{ raw = localStorage.getItem(key); }catch(e){}
+  const hit = storedSetCache.get(key);
+  if(hit && hit.raw === raw) return hit.set;
+  let list = [];
+  try{ list = JSON.parse(raw) || []; }catch(e){}
+  const set = new Set(Array.isArray(list) ? list : []);
+  storedSetCache.set(key, { raw, set });
+  return set;
+}
 function isHiddenVideo(v){
-  return isRetiredSample(v) || loadJSON(HIDDEN_VIDEOS_KEY, []).includes(v.id) || loadJSON(BLOCKED_CREATORS_KEY, []).includes(v.creator);
+  return isRetiredSample(v) || storedSet(HIDDEN_VIDEOS_KEY).has(v.id) || storedSet(BLOCKED_CREATORS_KEY).has(v.creator);
 }
 
 // フォロー中の人（この端末の中だけ）。本物の利用者は { id: アカウントID, name }、見本の動画のクリエイターは名前（文字列）で持つ
@@ -3136,11 +3149,43 @@ const feedObserver = new IntersectionObserver((entries)=>{
       if(!feedList && isNearFeedEnd(slide)) appendFeedBatch(); // 一覧の並び順で見ているときは、ランダムな動画を足さない
       syncFeedMedia(slide);
       if(screens.home.classList.contains('active')) enterSlide(slide);
+      scheduleFeedTrim();
     } else {
       deactivateSlide(slide);
     }
   });
 }, { threshold:[0,0.6,1] });
+
+// ---- 見終わった動画を片づける ----
+// フィードは見るほど下に動画が増えていく。そのままだと、長く見るほど画面の部品（動画の枠など）がたまり、
+// スマホでスワイプが重くなる。通り過ぎた動画は、上に FEED_KEEP_BEHIND 本だけ残して取り除く。
+// スクロールの途中で消すと画面が跳ねるので、止まってから、ある程度たまったときにまとめて消す
+const FEED_KEEP_BEHIND = 'feedKeepBehind' in zonenowConfig ? zonenowConfig.feedKeepBehind : 5;
+const FEED_TRIM_AT = FEED_KEEP_BEHIND + 5;
+const FEED_TRIM_WAIT_MS = 'feedTrimWaitMs' in zonenowConfig ? zonenowConfig.feedTrimWaitMs : 800;
+let feedTrimTimer = null;
+function scheduleFeedTrim(){
+  clearTimeout(feedTrimTimer);
+  const top = feedEl.scrollTop;
+  feedTrimTimer = setTimeout(()=>{
+    if(feedEl.scrollTop !== top){ scheduleFeedTrim(); return; } // まだ動いている
+    trimFeedBehind();
+  }, FEED_TRIM_WAIT_MS);
+}
+function trimFeedBehind(){
+  if(feedList || !currentSlide || currentSlide.parentNode !== feedEl) return; // 一覧の並び順で見ているときは、戻れるように全部残す
+  const slides = [...feedEl.children];
+  const i = slides.indexOf(currentSlide);
+  if(i < FEED_TRIM_AT) return;
+  slides.slice(0, i - FEED_KEEP_BEHIND).forEach(slide=>{
+    feedObserver.unobserve(slide);
+    deactivateSlide(slide);
+    const video = slide.querySelector('video');
+    if(video && video.getAttribute('src')){ video.removeAttribute('src'); video.load(); }
+    slide.remove();
+  });
+  feedEl.scrollTop = currentSlide.offsetTop; // 上が減った分だけ位置を合わせ、今の動画をそのまま見せる
+}
 
 // フォローする／外す（フィード・検索・ユーザー画面で共通）
 function toggleFollow(key, name){
@@ -4015,12 +4060,43 @@ function renderResults(){
   grid.style.display = results.length ? 'grid' : 'none';
   empty.style.display = results.length ? 'none' : 'block';
 
-  grid.innerHTML = results.map(resultCardHtml).join('');
-  lazyThumbs(grid);
-  grid.querySelectorAll('.result-card').forEach(card=>{
-    card.addEventListener('click', ()=> jumpToShort(card.dataset.id));
-  });
+  renderPagedGrid(grid, results, resultCardHtml, card=> card.addEventListener('click', ()=> jumpToShort(card.dataset.id)));
 }
+
+// ---- 動画のカードの一覧（検索・プロフィール・ユーザー画面で共通） ----
+// 動画が何百本もあるので、最初は GRID_PAGE_SIZE 本だけ並べ、下まで見たら続きを足す（一度に全部並べると重い）
+const GRID_PAGE_SIZE = 'resultsPageSize' in zonenowConfig ? zonenowConfig.resultsPageSize : 60;
+const pagedGrids = new WeakMap(); // 一覧の要素 → { items, count, cardHtml, onCard }
+function renderPagedGrid(grid, items, cardHtml, onCard){
+  if(gridMoreObserver) grid.querySelectorAll(':scope > *').forEach(el=> gridMoreObserver.unobserve(el));
+  grid.innerHTML = '';
+  pagedGrids.set(grid, { items, count:0, cardHtml, onCard });
+  appendGridPage(grid);
+}
+function appendGridPage(grid){
+  const st = pagedGrids.get(grid);
+  if(!st) return;
+  const next = st.items.slice(st.count, st.count + GRID_PAGE_SIZE);
+  if(!next.length) return;
+  const holder = document.createElement('div');
+  holder.innerHTML = next.map(st.cardHtml).join('');
+  const cards = [...holder.children];
+  cards.forEach(card=>{ if(st.onCard) st.onCard(card); grid.appendChild(card); });
+  st.count += next.length;
+  lazyThumbs(grid);
+  if(st.count < st.items.length){
+    if(gridMoreObserver) gridMoreObserver.observe(cards[cards.length - 1]);
+    else appendGridPage(grid); // 見張りが使えない古い端末では全部並べる
+  }
+}
+// 最後のカードが見えそうになったら、続きを足す
+const gridMoreObserver = 'IntersectionObserver' in window
+  ? new IntersectionObserver(entries=> entries.forEach(e=>{
+      if(!e.isIntersecting) return;
+      gridMoreObserver.unobserve(e.target);
+      if(e.target.parentNode) appendGridPage(e.target.parentNode);
+    }), { rootMargin:'600px 0px' })
+  : null;
 
 // 一覧の表紙（画像）は、その画面を開いていて、画面に映ったカードの分だけ読み込む。
 // 投稿を全部読み込むので、開いていない検索画面などの表紙まで一度に読むと、配信量が大きく増えてしまう。
@@ -4100,7 +4176,11 @@ function openPostList(ids, startId, title, back){
   usageEvent(`一覧から再生（${title}・${start + 1}/${list.length}本目）`);
 }
 // 一覧のカードの並び順（画面に出ている順）
-function idsInGrid(grid){ return [...grid.querySelectorAll('.result-card')].map(c=> c.dataset.id); }
+// 一覧の並び順の動画ID（まだ並べていない続きの分も含めて、全部）
+function idsInGrid(grid){
+  const st = pagedGrids.get(grid);
+  return st ? st.items.map(v=> v.id) : [...grid.querySelectorAll('.result-card')].map(c=> c.dataset.id);
+}
 function closePostList(){
   const back = feedList ? feedList.back : 'home';
   renderFeed();
@@ -4195,8 +4275,7 @@ function renderUserPosts(posts, message){
   const grid = document.getElementById('user-grid');
   const empty = document.getElementById('user-grid-empty');
   document.getElementById('user-posts-count').textContent = posts ? posts.length : '';
-  grid.innerHTML = (posts || []).map(resultCardHtml).join('');
-  lazyThumbs(grid);
+  renderPagedGrid(grid, posts || [], resultCardHtml);
   grid.style.display = posts && posts.length ? 'grid' : 'none';
   empty.style.display = posts && posts.length ? 'none' : 'block';
   empty.textContent = !posts ? '読み込み中…' : message || 'まだ投稿はありません。';
@@ -6684,11 +6763,9 @@ function renderProfileGrid(){
 
   const list = profileTab === 'posts' ? posts : saved;
   const grid = document.getElementById('profile-grid');
-  grid.innerHTML = list.map(v=> profileTab === 'posts'
+  renderPagedGrid(grid, list, v=> profileTab === 'posts'
     ? `<div class="card-wrap">${resultCardHtml(v)}<button class="card-delete" data-delete-post="${escapeHtml(v.id)}">削除</button></div>`
-    : resultCardHtml(v)
-  ).join('');
-  lazyThumbs(grid);
+    : resultCardHtml(v));
   grid.style.display = list.length ? 'grid' : 'none';
   const empty = document.getElementById('profile-grid-empty');
   empty.style.display = list.length ? 'none' : 'block';

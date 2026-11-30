@@ -55,7 +55,9 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
   await page.waitForTimeout(200);
 
   state.section = '連続記録';
-  await nav(page, 'record');
+  check('ホームの左上に、連続日数と今日の時間（今日はまだ0分）', (await page.textContent('#feed-streak')) === '連続2日・今日はまだ0分' && await page.isVisible('#feed-streak'), await page.textContent('#feed-streak'));
+  await page.click('#feed-streak'); await page.waitForTimeout(200);
+  check('押すと記録の画面', (await active(page)) === 'record-screen');
   check('目標の欄はない', !(await page.$('#goal-select')) && !(await page.$('#goal-bar')));
   check('連続日数（昨日まで2日）', (await page.textContent('#streak-badge')).includes('連続2日'));
   await page.click('#manual-subject-chips .chip[data-id="english"]');
@@ -63,6 +65,9 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
   await page.click('#manual-add');
   await page.waitForTimeout(150);
   check('今日も勉強して連続3日', (await page.textContent('#streak-badge')).includes('連続3日'));
+  await nav(page, 'home');
+  check('ホームの表示も「連続3日・今日1時間」に変わる', (await page.textContent('#feed-streak')) === '連続3日・今日1時間', await page.textContent('#feed-streak'));
+  await nav(page, 'record');
   const notes2 = await page.evaluate(() => JSON.parse(localStorage.getItem('zonenow_notifications')).map(n => n.text));
   check('連続3日の通知', notes2.length === 1 && notes2[0].includes('3日連続'), notes2.join(' / '));
   check('新しい通知の印（プロフィール）', await page.$eval('.screen.active .nav-btn[data-nav="profile"]', el => el.classList.contains('has-unread')));

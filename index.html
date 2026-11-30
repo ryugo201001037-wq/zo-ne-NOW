@@ -154,6 +154,15 @@
   .icon-btn svg{ width:19px; height:19px; }
   #feed-topbar .icon-btn[hidden], .feed-list-title[hidden]{ display:none; }
   #feed-list-back{ font-size:17px; flex-shrink:0; }
+  /* ホームの左上：連続日数と今日の勉強時間（押すと記録の画面） */
+  .feed-streak{
+    display:inline-flex; align-items:center; gap:5px; height:40px; min-width:44px; padding:0 13px; border-radius:99px;
+    background:rgba(0,0,0,.35); backdrop-filter:blur(6px); color:#fff;
+    font-family:var(--font-ui); font-size:12.5px; font-weight:700; text-shadow:0 1px 3px rgba(0,0,0,.4);
+  }
+  .feed-streak svg{ width:15px; height:15px; color:#FF8A4C; }
+  .feed-streak.done svg{ color:var(--mint); }
+  .feed-streak[hidden]{ display:none; }
   .feed-list-title{
     flex:1; min-width:0; margin-left:10px; font-family:var(--font-ui); font-size:14px; font-weight:700;
     overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-shadow:0 1px 4px rgba(0,0,0,.5);
@@ -1142,6 +1151,7 @@
     <div id="feed-topbar">
       <button class="icon-btn" id="feed-list-back" aria-label="戻る" hidden>←</button>
       <span class="feed-list-title" id="feed-list-title" hidden></span>
+      <button class="feed-streak" id="feed-streak" aria-label="今日の勉強" hidden></button>
       <button class="icon-btn" id="search-open-btn" aria-label="検索">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
       </button>
@@ -2870,7 +2880,7 @@ function showScreen(name){
     btn.classList.toggle('active', btn.dataset.nav === activeTab);
   });
   // ホームを離れたら再生を止め、戻ってきたら今のショートを頭から再生する
-  if(name === 'home') resumeFeed();
+  if(name === 'home'){ resumeFeed(); renderFeedStreak(); }
   else deactivateSlide(currentSlide);
   if(name !== 'preview') closePreview();
   requestAnimationFrame(()=> loadVisibleThumbs(screens[name]));
@@ -4186,6 +4196,20 @@ function renderFeedListBar(){
   document.getElementById('feed-list-title').hidden = !on;
   document.getElementById('feed-list-title').textContent = on ? feedList.title : '';
   document.getElementById('search-open-btn').hidden = on;
+  renderFeedStreak();
+}
+// 連続日数と今日の勉強時間。毎日開く理由になるよう、ホームでいつも見えるところに出す（目標の時間は決めない）
+// （起動の途中で呼ばれたときは何もしない：勉強の集計に使う設定がまだ読み込まれていないため。起動の最後に出す）
+var feedStreakReady = false;
+function renderFeedStreak(){
+  const el = document.getElementById('feed-streak');
+  if(!el || !feedStreakReady) return;
+  el.hidden = !!feedList || !loadProfile();
+  if(el.hidden) return;
+  const st = studyStats();
+  const todayText = st.today ? `今日${formatStudyTime(st.today)}` : '今日はまだ0分';
+  el.classList.toggle('done', st.today > 0);
+  el.innerHTML = `${icon(st.today ? 'check' : 'flame')}<span>${st.streak ? `連続${st.streak}日・` : ''}${todayText}</span>`;
 }
 function openPostList(ids, startId, title, back){
   const list = ids.map(id=> VIDEOS.find(v=> v.id === id)).filter(Boolean);
@@ -4389,6 +4413,8 @@ function addStudyEntry(subject, subjectOther, seconds, date, source){
     return false;
   }
   if(date === localDateKey()) checkStudyMilestones();
+  renderFeedStreak();
+  if(typeof applyReminder === 'function') applyReminder({ silent:true }); // リマインドの文面（連続日数など）を新しくする
   tapFeedback('MEDIUM');
   queueSync({ type:'log_upsert', ids:[log[log.length - 1].id] });
   return true;
@@ -6747,6 +6773,7 @@ document.getElementById('onboarding-submit').addEventListener('click', async ()=
     return;
   }
   queueSync({ type:'profile' });
+  renderFeedStreak();
   if(!profileEditMode && loadStudyLog().length) queueSync({ type:'log_upsert' }); // 前から端末にあった記録も送る
 
   if(profileEditMode){
@@ -7092,6 +7119,17 @@ const REMINDER_MESSAGES = [
   '今日の勉強、もう始めた？ 5分だけでもOK',
   'ここからが自分の時間。タイマーをスタートしよう',
 ];
+// その人の数字を入れた文面。予約は30日分先に入れるので、数字を入れるのは今日と明日の分だけ（アプリを開くたび・記録するたびに入れ直す）。
+// 今日もう勉強していたら、今日の分は送らない
+function reminderBodyFor(dayIndex, st = studyStats()){
+  const generic = REMINDER_MESSAGES[Math.floor(Math.random() * REMINDER_MESSAGES.length)];
+  if(dayIndex === 0){
+    if(st.today) return null;
+    return st.streak ? `連続${st.streak}日がとぎれちゃう！今日は5分だけでもタイマーをスタートしよう` : generic;
+  }
+  if(dayIndex === 1 && st.today) return `連続${st.streak + 1}日目に挑戦しよう。今日も5分だけでOK`;
+  return generic;
+}
 function reminderPlugin(){ return IS_NATIVE_APP && window.Capacitor.Plugins ? window.Capacitor.Plugins.LocalNotifications || null : null; }
 function loadReminder(){
   const r = loadJSON(REMINDER_KEY, {}) || {};
@@ -7155,12 +7193,15 @@ async function applyReminder({ silent = false } = {}){
     const plan = planReminderTimes(r.plan);
     saveJSON(REMINDER_KEY, { on:true, plan });
     const now = Date.now();
-    const notifications = Object.values(plan).sort((a, b)=> a - b).map((at, i)=> ({
+    const st = studyStats();
+    const today = localDateKey();
+    const tomorrow = localDateKey(new Date(Date.now() + 86400000));
+    const notifications = Object.entries(plan).sort((a, b)=> a[1] - b[1]).map(([day, at], i)=> ({
       id: REMINDER_ID_BASE + i, title:'ゾーンNOW',
-      body: REMINDER_MESSAGES[Math.floor(Math.random() * REMINDER_MESSAGES.length)],
+      body: reminderBodyFor(day === today ? 0 : day === tomorrow ? 1 : 2, st),
       schedule:{ at: new Date(at), allowWhileIdle:true },
       at,
-    })).filter(n=> n.at > now + 60 * 1000).map(({ at, ...n })=> n); // もう過ぎた時刻（今日の分を送ったあと）は予約しない
+    })).filter(n=> n.body && n.at > now + 60 * 1000).map(({ at, ...n })=> n); // もう過ぎた時刻（今日の分を送ったあと）・今日もう勉強した日は予約しない
     if(notifications.length) await ln.schedule({ notifications });
   }catch(e){
     console.warn('reminder failed', e);
@@ -7372,6 +7413,11 @@ document.addEventListener('visibilitychange', ()=>{
 window.addEventListener('pagehide', ()=>{ if(usageSession) flushUsage('終了'); });
 
 if(cloudEnabled() && loadProfile()) startCloud();
+feedStreakReady = true;
+renderFeedStreak();
+// 日付が変わったら「今日」の数字を新しくする（アプリに戻ってきたとき）
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) renderFeedStreak(); });
+document.getElementById('feed-streak').addEventListener('click', ()=>{ usageEvent('ホームの連続記録から記録へ'); showScreen('record'); });
 
 // 開いたとき：タイマーが動いたままなら「おかえり」、そうでなければ勉強リマインドを一度だけすすめる
 setTimeout(async ()=>{

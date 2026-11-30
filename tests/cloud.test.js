@@ -734,7 +734,7 @@ function startFakeSupabase() {
   check('一覧の2本目を押すと、その投稿から始まり、並びは一覧と同じ', await waitFor(async () => (await op.$eval('.screen.active', el => el.id)) === 'home-screen'
     && (await op.evaluate(() => currentSlide && currentSlide.dataset.id)) === gridIds[1])
     && JSON.stringify(await op.$$eval('#feed .short-slide', els => els.map(e => e.dataset.id))) === JSON.stringify(gridIds));
-  check('上に「←」と「みなとの投稿」（検索ボタンは隠す）', await op.isVisible('#feed-list-back') && (await op.textContent('#feed-list-title')) === 'みなとの投稿' && !(await op.isVisible('#search-open-btn')));
+  check('上に「←」と「みなとの投稿」（検索ボタンと連続記録は隠す）', await op.isVisible('#feed-list-back') && (await op.textContent('#feed-list-title')) === 'みなとの投稿' && !(await op.isVisible('#search-open-btn')) && !(await op.isVisible('#feed-streak')));
   await op.evaluate(() => feedEl.scrollTo({ top: currentSlide.nextElementSibling.offsetTop }));
   check('スワイプすると、一覧の次の投稿', await waitFor(async () => (await op.evaluate(() => currentSlide && currentSlide.dataset.id)) === gridIds[2]));
   await op.evaluate(() => feedEl.scrollTo({ top: feedEl.lastElementChild.offsetTop }));

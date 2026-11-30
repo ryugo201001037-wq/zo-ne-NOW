@@ -772,6 +772,8 @@
   .friends-sub{ font-family:var(--font-ui); font-size:12px; color:rgba(255,255,255,.55); line-height:1.7; margin:0 0 2px; }
   /* ---- フォロー中・フォロワー・友達の一覧 ---- */
   .people-tabs{ display:flex; border-bottom:1px solid rgba(255,255,255,.1); margin-bottom:8px; }
+  .invite-btn{ margin:8px 0 10px; }
+  .invite-btn[hidden]{ display:none; }
   .people-tab{
     flex:1; padding:12px 0; font-family:var(--font-ui); font-size:13px; font-weight:700;
     color:rgba(255,255,255,.45); border-bottom:2px solid transparent; margin-bottom:-1px;
@@ -1489,6 +1491,7 @@
         <button class="people-tab" role="tab" data-tab="followers">フォロワー</button>
         <button class="people-tab" role="tab" data-tab="friends">友達</button>
       </div>
+      <button class="study-btn primary full invite-btn" id="invite-friend-btn" hidden>友達を招待する</button>
       <div id="people-list"></div>
       <div class="people-empty" id="people-empty">
         <div class="friends-icon" id="people-empty-icon"></div>
@@ -6775,6 +6778,7 @@ document.getElementById('onboarding-submit').addEventListener('click', async ()=
   }
   queueSync({ type:'profile' });
   renderFeedStreak();
+  acceptPendingInvite(); // 招待リンクで開いた人は、登録できたらすぐ友達に
   if(!profileEditMode && loadStudyLog().length) queueSync({ type:'log_upsert' }); // 前から端末にあった記録も送る
 
   if(profileEditMode){
@@ -6936,10 +6940,81 @@ function loadCloudFollowers(){
   })();
   return followersLoading;
 }
+// ---- 友達招待リンク ----
+// 「友達を招待する」で、自分の合言葉入りのリンクを送る。リンクから始めた人とは、自動でお互いにフォロー（＝友達）になる
+const INVITE_CODE_KEY = 'zonenow_invite_code';      // 自分の合言葉（一度サーバーで作ったら覚えておく）
+const PENDING_INVITE_KEY = 'zonenow_pending_invite'; // 招待リンクで開いた：まだ友達になる手続きをしていない合言葉
+const INVITE_CODE_RE = /^[0-9a-f]{8,40}$/;
+(()=>{
+  const params = new URLSearchParams(location.search);
+  const code = params.get('invite');
+  if(!code) return;
+  if(INVITE_CODE_RE.test(code)) saveJSON(PENDING_INVITE_KEY, code);
+  // アドレスから合言葉を消す（このページを別の人に共有しても、友達になってしまわないように）
+  params.delete('invite');
+  try{ history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash); }catch(e){}
+})();
+async function myInviteUrl(){
+  let code = loadJSON(INVITE_CODE_KEY, null);
+  if(!code){
+    const client = await getCloud();
+    await ensureAccount();
+    const { data, error } = await client.rpc('my_invite_code');
+    if(error || !data || !INVITE_CODE_RE.test(data)) throw error || new Error('no code');
+    code = data;
+    saveJSON(INVITE_CODE_KEY, code);
+  }
+  return `${appWebBaseUrl()}?invite=${code}`;
+}
+document.getElementById('invite-friend-btn').addEventListener('click', async ()=>{
+  const btn = document.getElementById('invite-friend-btn');
+  if(btn.disabled) return;
+  btn.disabled = true;
+  try{
+    const url = await myInviteUrl();
+    usageEvent('友達招待のリンクを開いた');
+    openShareSheet({ video:null, url, text:'ゾーンNOWで一緒に勉強しよう！このリンクから始めると友達になって、お互いの勉強時間が見られるよ',
+      note:'このリンクから始めた人と、自動で友達（お互いにフォロー）になります。友達にだけ送ってね。' });
+  }catch(e){
+    showToast('招待リンクを作れませんでした。電波の状態を確かめて、もう一度押してね');
+  }finally{
+    btn.disabled = false;
+  }
+});
+// 招待リンクで開いた人：登録が済んだら、招待した人と友達になる（電波がなければ、次に開いたときにやり直す）
+let invitePromise = null;
+function acceptPendingInvite(){
+  const code = loadJSON(PENDING_INVITE_KEY, null);
+  if(!code || !cloudEnabled() || !loadProfile() || invitePromise) return invitePromise;
+  invitePromise = (async ()=>{
+    try{
+      const client = await getCloud();
+      await ensureAccount();
+      await flushSync(); // 名前を先にサーバーに送っておく（招待した人への通知に名前が出るように）
+      const { data, error, status } = await client.rpc('accept_invite', { p_code: code });
+      // 中身がおかしくて断られたもの（400番台）は、何度やっても通らないので捨てる。通信やサーバーの不調なら、次に開いたときにやり直す
+      if(error){ if(status >= 400 && status < 500 && ![401, 408, 429].includes(status)) localStorage.removeItem(PENDING_INVITE_KEY); return; }
+      localStorage.removeItem(PENDING_INVITE_KEY);
+      const inviter = Array.isArray(data) ? data[0] : null;
+      if(!inviter || !ACCOUNT_ID_RE.test(inviter.id)) return; // 自分の招待リンク・消えた合言葉など
+      // サーバーではもうお互いにフォローしているので、この端末の「フォロー中」にも入れる（送り直しはしない）
+      const list = loadFollowing().filter(e=> followKeyOfEntry(e) !== inviter.id);
+      list.push({ id: inviter.id, name: inviter.name || '友達' });
+      saveJSON(FOLLOW_KEY, list);
+      usageEvent('招待リンクから友達になった');
+      showToast(`${inviter.name || '招待した人'}さんと友達になりました！お互いの勉強時間が見られます`);
+      loadCloudFriends();
+      loadCloudFollowers();
+    }catch(e){ /* 電波がないなど：合言葉は残して、次に開いたときにやり直す */ }
+    finally{ invitePromise = null; }
+  })();
+  return invitePromise;
+}
+
 const PEOPLE_TABS = {
   following: { label:'フォロー中', emptyIcon:'user', emptyTitle:'まだ誰もフォローしていません', emptySub:'動画のアイコンの「＋」から、気になるクリエイターをフォローできます。' },
   followers: { label:'フォロワー', emptyIcon:'users', emptyTitle:'まだフォロワーはいません', emptySub:'動画を投稿して、あなたを見つけてもらおう。' },
-  friends:   { label:'友達',       emptyIcon:'users', emptyTitle:'まだ友達はいません', emptySub:'お互いにフォローすると友達になって、今日・7日間の勉強時間を見せ合えます。' },
+  friends:   { label:'友達',       emptyIcon:'users', emptyTitle:'まだ友達はいません', emptySub:'お互いにフォローすると友達になって、今日・7日間の勉強時間を見せ合えます。上の「友達を招待する」からリンクを送ると、すぐに友達になれます。' },
 };
 let peopleTab = 'following';
 
@@ -6957,6 +7032,7 @@ function renderPeopleScreen(){
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-selected', active);
   });
+  document.getElementById('invite-friend-btn').hidden = peopleTab !== 'friends' || !cloudEnabled();
 
   if(peopleTab === 'followers'){
     const followers = loadJSON(FOLLOWERS_KEY, []);
@@ -7399,6 +7475,7 @@ async function startCloud(){
   loadCloudPosts();
   syncExistingFollows();
   loadCloudNotifications();
+  acceptPendingInvite();
 }
 // アプリに戻ってきたときは、通知を読み直す（1分に1回まで）
 document.addEventListener('visibilitychange', ()=>{

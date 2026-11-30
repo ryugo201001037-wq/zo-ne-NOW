@@ -225,6 +225,21 @@ function startFakeSupabase() {
           week_seconds: share ? logs.filter(l => week.has(l.date)).reduce((a, l) => a + l.seconds, 0) : null, last_date: null };
       }));
     }
+    if (p === '/rest/v1/rpc/my_invite_code' && req.method === 'POST') {
+      if (!uid) return send(401, { message: 'not logged in' });
+      fake.invites = fake.invites || new Map();
+      let code = [...fake.invites].find(([, u]) => u === uid);
+      if (!code) { code = [crypto.randomBytes(6).toString('hex'), uid]; fake.invites.set(code[0], uid); }
+      return send(200, code[0]);
+    }
+    if (p === '/rest/v1/rpc/accept_invite' && req.method === 'POST') {
+      if (!uid) return send(401, { message: 'not logged in' });
+      const inviter = (fake.invites || new Map()).get(body && body.p_code);
+      if (!inviter || inviter === uid) return send(200, []);
+      for (const [a, b] of [[uid, inviter], [inviter, uid]]) if (!fake.follows.some(f => f.follower_id === a && f.followee_id === b)) fake.follows.push({ follower_id: a, followee_id: b });
+      fake.inviteProfileSeen = fake.profiles.has(uid); // 招待した人への通知に名前が出るよう、先に名前が届いているか
+      return send(200, [{ id: inviter, name: (fake.profiles.get(inviter) || {}).name || '' }]);
+    }
     if (p === '/rest/v1/rpc/my_followers' && req.method === 'POST') {
       return send(200, fake.follows.filter(f => f.followee_id === uid).map(f => ({ id: f.follower_id, name: (fake.profiles.get(f.follower_id) || {}).name || '' })));
     }
@@ -912,6 +927,54 @@ function startFakeSupabase() {
   check('サーバーなしでも登録して使える', (await active(p2)) === 'home-screen');
   check('Supabaseのライブラリは読み込まない', await p2.evaluate(() => !window.supabase));
   await ctx.close();
+
+  // ========== 友達招待リンク ==========
+  state.section = '友達招待';
+  {
+    const host = await openApp({ zonenow_profile: { name: 'さそう', grade: 'high2', createdAt: 1 } });
+    const hp = host.page;
+    const hostUid = await hp.evaluate(() => cloudUserId());
+    await waitFor(() => fake.profiles.has(hostUid));
+    await hp.evaluate(() => { peopleTab = 'following'; showScreen('people'); }); await hp.waitForTimeout(150);
+    check('「友達を招待する」は友達のタブだけに出る', !(await hp.isVisible('#invite-friend-btn')));
+    await hp.click('.people-tab[data-tab="friends"]'); await hp.waitForTimeout(200);
+    check('友達のタブに「友達を招待する」', await hp.isVisible('#invite-friend-btn'));
+    await hp.click('#invite-friend-btn');
+    check('押すと共有の画面が開き、招待リンクを送れる', await waitFor(async () => await hp.isVisible('#share-sheet.show') || await hp.$eval('#share-sheet', el => el.classList.contains('show'))));
+    const inviteUrl = await hp.evaluate(() => shareTarget && shareTarget.url);
+    check('リンクには合言葉が入っている（アカウントIDではない）', /\?invite=[0-9a-f]{12}$/.test(inviteUrl || '') && !inviteUrl.includes(hostUid), inviteUrl);
+    check('説明に「自動で友達になる」と書く', (await hp.textContent('#share-note')).includes('自動で友達'));
+    await hp.click('#share-sheet-close');
+    await hp.click('#invite-friend-btn'); await hp.waitForTimeout(200);
+    check('2回目も同じリンク（合言葉は覚えておく）', (await hp.evaluate(() => shareTarget && shareTarget.url)) === inviteUrl);
+    await hp.click('#share-sheet-close');
+
+    // 招待された人：リンクから開いて登録すると、招待した人と友達になる
+    const guest = await openApp({}, {}, '?invite=' + inviteUrl.split('invite=')[1]);
+    const gp = guest.page;
+    check('開いたら、アドレスから合言葉を消す（このページを共有しても広がらない）', !(await gp.evaluate(() => location.search.includes('invite'))));
+    await gp.fill('#onboarding-name', 'まねかれ');
+    await gp.click('#onboarding-grade-chips .chip[data-id="high2"]');
+    await gp.click('#onboarding-submit');
+    const guestUid = () => [...fake.users.keys()].find(id => (fake.profiles.get(id) || {}).name === 'まねかれ');
+    check('登録すると、招待した人とお互いにフォローになる', await waitFor(() => {
+      const g = guestUid();
+      return g && fake.follows.some(f => f.follower_id === g && f.followee_id === hostUid) && fake.follows.some(f => f.follower_id === hostUid && f.followee_id === g);
+    }), JSON.stringify(fake.follows.slice(-2)));
+    check('名前を先にサーバーに送ってから友達になる（通知に名前が出る）', fake.inviteProfileSeen === true);
+    check('「さそうさんと友達になりました」と伝える', await waitFor(async () => (await toast(gp)).includes('さそうさんと友達')), await toast(gp));
+    check('この端末でも、招待した人をフォロー中にする', await gp.evaluate(id => loadFollowing().some(e => e.id === id), hostUid));
+    check('友達になる手続きは1回だけ（合言葉は消す）', await gp.evaluate(() => localStorage.getItem('zonenow_pending_invite') === null));
+    await gp.evaluate(() => { peopleTab = 'friends'; showScreen('people'); });
+    check('招待された人の友達の一覧に、招待した人が出る', await waitFor(async () => (await gp.textContent('#people-list')).includes('さそう')));
+    await hp.evaluate(() => loadCloudFriends().then(() => renderPeopleScreen()));
+    check('招待した人の友達の一覧にも出る', await waitFor(async () => (await hp.textContent('#people-list')).includes('まねかれ')));
+    // 自分の招待リンクを自分で開いても、何も起きない
+    await hp.evaluate(code => { localStorage.setItem('zonenow_pending_invite', JSON.stringify(code)); return acceptPendingInvite(); }, inviteUrl.split('invite=')[1]);
+    check('自分の招待リンクでは何も起きない', !fake.follows.some(f => f.follower_id === hostUid && f.followee_id === hostUid));
+    check('エラーなし（友達招待）', !host.errors.length && !guest.errors.length, [...host.errors, ...guest.errors].join(' / '));
+    await host.context.close(); await guest.context.close();
+  }
 
   // ========== claude.ai のプレビューの中 ==========
   state.section = 'プレビュー';

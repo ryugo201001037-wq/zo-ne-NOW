@@ -402,6 +402,51 @@ $$;
 revoke all on function public.friend_study_stats(date) from public, anon;
 grant execute on function public.friend_study_stats(date) to authenticated;
 
+-- ---- 友達招待リンク ----
+-- 招待した人だけが知っている合言葉（code）をリンクに入れる。リンクから始めた人と招待した人を、お互いにフォローにする（＝友達）。
+-- アカウントIDだけで相手にフォローさせられると悪用できるので、合言葉は本人が「招待する」を押したときに作る。
+-- アプリからこの表は直接読めず、下の2つの関数からだけ使う
+create table if not exists public.invites (
+  code       text primary key check (char_length(code) between 8 and 40),
+  user_id    uuid not null unique references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+alter table public.invites enable row level security;
+
+-- 自分の合言葉（なければ作る）
+create or replace function public.my_invite_code() returns text
+language plpgsql security definer set search_path = '' as $$
+declare c text;
+begin
+  if auth.uid() is null then raise exception 'not logged in'; end if;
+  select i.code into c from public.invites i where i.user_id = auth.uid();
+  if c is null then
+    insert into public.invites (code, user_id)
+      values (substr(md5(gen_random_uuid()::text || clock_timestamp()::text), 1, 12), auth.uid())
+      on conflict (user_id) do nothing;
+    select i.code into c from public.invites i where i.user_id = auth.uid();
+  end if;
+  return c;
+end $$;
+revoke all on function public.my_invite_code() from public, anon;
+grant execute on function public.my_invite_code() to authenticated;
+
+-- 招待リンクから始めた：お互いにフォローして友達になる。招待した人のIDと名前を返す（合言葉が違う・自分の合言葉なら何も返さない）
+create or replace function public.accept_invite(p_code text)
+returns table (id uuid, name text)
+language plpgsql security definer set search_path = '' as $$
+declare inviter uuid;
+begin
+  if auth.uid() is null then raise exception 'not logged in'; end if;
+  select i.user_id into inviter from public.invites i where i.code = p_code;
+  if inviter is null or inviter = auth.uid() then return; end if;
+  insert into public.follows (follower_id, followee_id) values (auth.uid(), inviter) on conflict do nothing;
+  insert into public.follows (follower_id, followee_id) values (inviter, auth.uid()) on conflict do nothing;
+  return query select inviter, coalesce((select p.name from public.profiles p where p.id = inviter), '');
+end $$;
+revoke all on function public.accept_invite(text) from public, anon;
+grant execute on function public.accept_invite(text) to authenticated;
+
 -- ---- タグの直し（2026年11月）：名前の空白で分かれてしまったタグ・絵文字の残りが付いたタグ ----
 -- 何度実行しても同じ結果になる（直すものがなければ何もしない）
 update public.posts set hashtags = array['OneCardEnglish'] where hashtags = array['One', 'Card', 'English'];

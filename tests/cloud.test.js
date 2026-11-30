@@ -259,6 +259,7 @@ function startFakeSupabase() {
       window.ZONENOW_CONFIG = { supabaseUrl: url, supabaseAnonKey: 'test-anon-key', aiServerUrl: '', ...config };
       if (!sessionStorage.getItem('seeded')) {
         sessionStorage.setItem('seeded', '1');
+        localStorage.setItem('zonenow_first_try_shown', 'true'); // 「まずは5分だけ」は features.test.js で確かめる
         Object.entries(init).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v)));
       }
     }, [fake.url, init, config]);
@@ -726,6 +727,7 @@ function startFakeSupabase() {
   await op.click('#feed .short-slide:first-child .avatar');
   check('フィードのアイコンを押しても、その人の投稿一覧', await waitFor(async () => (await op.$eval('.screen.active', el => el.id)) === 'user-screen' && (await op.textContent('#user-title')) === 'みなと'));
   // 一覧の2本目を押すと、その投稿から始まり、上下のスワイプで一覧の前後の投稿に移る（ホームのランダムには戻らない）
+  await waitFor(async () => (await op.$$('#user-grid .result-card')).length >= 3); // 投稿一覧はサーバーから読み直すので、並ぶまで待つ
   const gridIds = await op.$$eval('#user-grid .result-card', els => els.map(e => e.dataset.id));
   check('（確認用）投稿一覧に3本以上ある', gridIds.length >= 3, `${gridIds.length}本`);
   await op.click(`#user-grid .result-card[data-id="${gridIds[1]}"]`);

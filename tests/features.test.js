@@ -150,6 +150,8 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
   {
     const g = await openApp(browser, { name: 'ガチャ' });
     const gp = g.page;
+    // （はじめての記録のごほうびは、別のテストで確かめる）
+    await gp.evaluate(() => localStorage.setItem('zonenow_first_record_bonus', 'true'));
     const studyFor = async minutes => {
       await gp.evaluate(m => { timerState.startedAt = Date.now() - m * 60 * 1000; saveTimer(); renderTimer(); }, minutes);
       await gp.click('#timer-finish'); await gp.waitForTimeout(150);
@@ -319,6 +321,44 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
     check('少し前の動画には戻れる', await pg.evaluate(() => [...document.querySelectorAll('#feed .short-slide')].indexOf(currentSlide) === 5));
     check('エラーなし（動画が多いとき）', !errs.length, errs.join(' / '));
     await ctx.close();
+  }
+
+  // ========== まだ記録がない人への「まずは5分だけ」 ==========
+  state.section = 'はじめての5分';
+  {
+    const scrollTo = (pg, k) => pg.evaluate(k => { const s = document.querySelectorAll('#feed .short-slide')[k]; document.getElementById('feed').scrollTo({ top: s.offsetTop }); }, k).then(() => pg.waitForTimeout(250));
+    const f1 = await openApp(browser, { name: 'はじめ' });
+    const fp = f1.page;
+    await fp.evaluate(() => localStorage.setItem('zonenow_reminder_asked', '1'));
+    for (let k = 1; k <= 4; k++) await scrollTo(fp, k);
+    check('4本目まではまだ出ない', !(await fp.$eval('#study-nudge', el => el.classList.contains('show'))));
+    await scrollTo(fp, 5);
+    check('記録がないまま5本見たら「まずは5分だけ」', await fp.$eval('#study-nudge', el => el.classList.contains('show')) && (await fp.textContent('#nudge-title')).includes('5分だけ'));
+    check('はじめての記録でガチャ1回プレゼントと伝える', (await fp.textContent('#nudge-perk')).includes('プレゼント') && await fp.isVisible('#nudge-perk'));
+    check('ボタンは「5分だけやってみる」', (await fp.textContent('#nudge-start')) === '5分だけやってみる');
+    await fp.click('#nudge-start'); await fp.waitForTimeout(200);
+    check('押すとタイマーが動き、記録の画面へ', (await active(fp)) === 'record-screen' && (await fp.textContent('#timer-toggle')) === '一時停止');
+    check('教科を選ぶよう伝える', (await toast(fp)).includes('教科を選んで'));
+    await fp.click('#timer-subject-chips .chip[data-id="math"]');
+    await fp.evaluate(() => { timerState.startedAt = Date.now() - 6 * 60 * 1000; saveTimer(); });
+    const spinsBefore = await fp.evaluate(() => loadGacha().spins);
+    await fp.click('#timer-finish'); await fp.waitForTimeout(200);
+    check('はじめてのタイマーの記録で、ガチャがいつもより1回多くもらえる（5分→1回＋ごほうび1回）', (await fp.evaluate(() => loadGacha().spins)) === spinsBefore + 2 && (await toast(fp)).includes('ガチャ2回分'), await toast(fp));
+    await fp.click('#timer-toggle'); await fp.evaluate(() => { timerState.startedAt = Date.now() - 6 * 60 * 1000; saveTimer(); });
+    await fp.click('#timer-finish'); await fp.waitForTimeout(200);
+    check('ごほうびは1回だけ（2回目はふつう）', (await fp.evaluate(() => loadGacha().spins)) === spinsBefore + 3);
+    await fp.reload(); await fp.waitForTimeout(400);
+    await fp.evaluate(() => { localStorage.removeItem('zonenow_study_log'); });
+    for (let k = 1; k <= 6; k++) await scrollTo(fp, k);
+    check('「まずは5分だけ」は1回しか出さない', !(await fp.$eval('#study-nudge', el => el.classList.contains('show'))));
+    check('エラーなし（はじめての5分）', !f1.errors.length, f1.errors.join(' / '));
+    await f1.context.close();
+    // もう記録がある人には出さない
+    const f2 = await openApp(browser, { name: 'きろく', log: [entry('x1', 'math', 20, 1)] });
+    await f2.page.evaluate(() => localStorage.setItem('zonenow_reminder_asked', '1'));
+    for (let k = 1; k <= 6; k++) await scrollTo(f2.page, k);
+    check('もう記録がある人には出さない', !(await f2.page.$eval('#study-nudge', el => el.classList.contains('show'))));
+    await f2.context.close();
   }
 
   // ========== 止め忘れで長く動いたタイマー ==========

@@ -140,6 +140,9 @@
   .badge.kind-other{ background:rgba(30,120,110,.9); }
   .badge.kind-problem{ background:rgba(214,60,90,.9); }
   .badge.kind-vlog{ background:rgba(140,60,120,.92); }
+  .badge.kind-knowledge{ background:rgba(40,110,190,.9); }
+  .badge.kind-method{ background:rgba(60,130,60,.9); }
+  .badge.kind-break{ background:rgba(200,120,40,.92); }
 
   /* ---- 上部バー：検索（通知は気が散らないようプロフィール画面に置いている） ---- */
   #feed-topbar{
@@ -1621,7 +1624,7 @@
         <span class="post-preview-count" id="post-preview-count"></span>
         <div class="post-upload-empty">
           <div class="post-upload-icon" id="post-upload-icon"></div>
-          <p>タップして動画・写真を選択<br><span class="post-upload-hint">動画は3分まで／写真は最大10枚まで</span></p>
+          <p>タップして動画・写真を選択<br><span class="post-upload-hint">動画は3分まで／写真は最大20枚まで</span></p>
         </div>
       </label>
 
@@ -1838,9 +1841,12 @@ const SUBJECTS = [
 const KINDS = [
   { id:'lesson', label:'解説' },
   { id:'problem', label:'問題' },
-  { id:'motivation', label:'やる気' },
+  { id:'knowledge', label:'知識' },
   { id:'trivia', label:'豆知識' },
+  { id:'method', label:'勉強法' },
+  { id:'motivation', label:'やる気' },
   { id:'vlog', label:'Vlog' },
+  { id:'break', label:'息抜き' },
   { id:'other', label:'その他' },
 ];
 const IMAGE_DISPLAY_SECONDS = 8; // 写真投稿のZoneメーター表示時間(秒)
@@ -4969,7 +4975,7 @@ function renderNotificationsScreen(){
 // つながらないとき（claude.ai のプレビューなど）は、この端末の中（IndexedDB）にだけ保存する
 document.getElementById('post-upload-icon').innerHTML = icon('plus');
 
-const MAX_POST_PHOTOS = 10;
+const MAX_POST_PHOTOS = 20;
 // ショート動画アプリなので長い動画は受け付けない。サーバーに送るときは、大きい動画は端末の中で軽くしてから送る
 const MAX_POST_VIDEO_SECONDS = 180;
 // 目安（iPhoneの標準設定で3分撮った場合）：1080p/30fps 約180MB、1080p/60fps 約270MB、4K/30fps 約510MB
@@ -5021,7 +5027,7 @@ function clearPostMedia(){
   postUploadLabel.classList.remove('has-media');
 }
 
-// 選べるのは「動画1本」か「写真1〜10枚」。混ぜたり多すぎたりしたら選び直してもらう
+// 選べるのは「動画1本」か「写真1〜20枚」。混ぜたり多すぎたりしたら選び直してもらう
 postFileInput.addEventListener('change', ()=>{
   const files = [...postFileInput.files];
   postFileInput.value = ''; // 同じファイルを選び直しても反応するように

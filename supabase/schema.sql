@@ -46,7 +46,7 @@ create table if not exists public.feedback (
   created_at  timestamptz not null default now()
 );
 
--- ---- 投稿（動画1本か写真1〜10枚。ファイル本体は Storage の posts バケットに置き、ここには置き場所だけ書く） ----
+-- ---- 投稿（動画1本か写真1〜20枚。ファイル本体は Storage の posts バケットに置き、ここには置き場所だけ書く） ----
 -- media_paths は「<user_id>/<投稿id>/<番号>.<拡張子>」。名前は投稿した時点のものを持っておく（フィードで毎回引かなくて済むように）
 create table if not exists public.posts (
   id            uuid primary key default gen_random_uuid(),
@@ -63,7 +63,7 @@ create table if not exists public.posts (
   hashtags      text[] not null default '{}' check (cardinality(hashtags) <= 5),
   music_id      text not null default '' check (char_length(music_id) <= 40),
   media_type    text not null check (media_type in ('video', 'image')),
-  media_paths   text[] not null check (cardinality(media_paths) between 1 and 10),
+  media_paths   text[] not null check (cardinality(media_paths) between 1 and 20),
   duration      integer not null check (duration between 1 and 200),
   created_at    timestamptz not null default now()
 );
@@ -71,6 +71,9 @@ create index if not exists posts_created_at on public.posts (created_at desc);
 -- ターゲット学年は複数選べる（2026年11月から）。grade は前の版のアプリのために残す（代表の1つ：全学年を含むなら everyone、それ以外は最初の学年）
 -- すでに posts がある場合も、この1行だけ実行すれば列が増える（何度実行しても大丈夫）
 alter table public.posts add column if not exists grades text[] not null default '{}' check (cardinality(grades) <= 8);
+-- 写真は1投稿20枚まで（2026年12月に10枚から広げた。もう作ってあるテーブルにも効かせる。何度実行しても同じ結果）
+alter table public.posts drop constraint if exists posts_media_paths_check;
+alter table public.posts add constraint posts_media_paths_check check (cardinality(media_paths) between 1 and 20);
 
 -- ---- 通報（フィードの「…」から。アプリからは読めない。運営は Table Editor で読み、必要なら投稿を消す） ----
 create table if not exists public.reports (

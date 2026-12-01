@@ -348,7 +348,7 @@ const { check, state, report } = createChecker();
   await page.click('#search-open-btn');
   check('検索画面が開く', (await active()) === 'search-screen');
   const searchKinds = await page.$$eval('#kind-chips .chip', cs => cs.map(c => c.textContent));
-  check('検索の種類にも問題・Vlog', searchKinds.join(',') === 'すべて,解説,問題,やる気,豆知識,Vlog,その他', searchKinds);
+  check('検索の種類も、解説・問題・知識・豆知識・勉強法・やる気・Vlog・息抜きの順', searchKinds.join(',') === 'すべて,解説,問題,知識,豆知識,勉強法,やる気,Vlog,息抜き,その他', searchKinds);
   await page.click('#kind-chips .chip[data-id="trivia"]');
   check('種類で絞れる', (await page.textContent('#result-count')) === '6件の動画', await page.textContent('#result-count'));
   await page.click('#kind-chips .chip[data-id="all"]');
@@ -375,8 +375,13 @@ const { check, state, report } = createChecker();
   check('ファイル未選択はエラー', (await toast()).includes('選択'));
   await page.setInputFiles('#post-file-input', [A + 'p1.png', A + 'sample.webm']);
   check('動画と写真の混在はエラー', (await toast()).includes('別々'));
-  await page.setInputFiles('#post-file-input', Array.from({ length: 11 }, (_, i) => A + `many${i + 1}.png`));
-  check('11枚以上はエラー', (await toast()).includes('10枚'));
+  const onePng = require('fs').readFileSync(A + 'many1.png');
+  await page.setInputFiles('#post-file-input', Array.from({ length: 21 }, (_, i) => ({ name: `p${i + 1}.png`, mimeType: 'image/png', buffer: onePng })));
+  check('21枚以上はエラー（20枚まで）', (await toast()).includes('20枚'));
+  await page.setInputFiles('#post-file-input', Array.from({ length: 20 }, (_, i) => ({ name: `p${i + 1}.png`, mimeType: 'image/png', buffer: onePng })));
+  await page.waitForTimeout(300);
+  check('20枚なら選べる', await evalq(() => postMediaType === 'image' && postMediaFiles.length === 20), String(await evalq(() => postMediaFiles.length)));
+  await evalq(() => clearPostMedia());
   // 大きいファイルはブラウザの中で作って選ばせる（テスト用の巨大ファイルをリポジトリに置かないため）
   // 中身は空で「大きさ」だけ偽装したファイルを選ばせる（巨大なデータを実際に作らないため）
   const pickBig = (name, type, mb) => evalq(([name, type, mb]) => {
@@ -437,7 +442,7 @@ const { check, state, report } = createChecker();
   check('フィードでは、いちばん合っている学年で出やすさを決める', gradeLogic.weightHigh1 === 3 && gradeLogic.weightHigh2 === 1.5 && gradeLogic.weightJunior1 === 1.5, JSON.stringify(gradeLogic));
   const kindChips = await page.$$eval('#post-kind-chips .chip', cs => cs.map(c => c.textContent));
   check('種類に「その他」がある', kindChips.includes('その他'), kindChips);
-  check('種類は解説・問題・やる気・豆知識・Vlog・その他', kindChips.join(',') === '解説,問題,やる気,豆知識,Vlog,その他', kindChips);
+  check('種類は解説・問題・知識・豆知識・勉強法・やる気・Vlog・息抜き・その他の順', kindChips.join(',') === '解説,問題,知識,豆知識,勉強法,やる気,Vlog,息抜き,その他', kindChips);
   const oddKind = await evalq(() => {
     const v = { id: 'odd', kind: 'x" onclick="alert(1)', kindOther: '', subject: '', grade: 'everyone', title: 't', creator: 'c', short: '' };
     const slide = createSlide(v);

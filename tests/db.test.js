@@ -113,7 +113,11 @@ check('他人の投稿は消せない', as(B, `delete from posts where id = '${p
 check('他人の投稿は書き換えられない', as(B, `update posts set title = 'のっとり' where id = '${postId}' returning id`).out === '');
 check('自分の投稿も書き換えはできない（消して投稿し直す）', as(A, `update posts set title = 'x' where id = '${postId}' returning id`).out === '');
 check('タイトルは60文字まで', !as(A, `insert into posts (creator, title, grade, media_type, media_paths, duration) values ('あおい', '${'あ'.repeat(61)}', 'high1', 'video', array['${A}/p/0.mp4'], 60)`).ok);
-check('ファイルは10個まで', !as(A, postSql(Array.from({ length: 11 }, (_, i) => `${A}/p/${i}.jpg`))).ok);
+const photos = n => Array.from({ length: n }, (_, i) => `'${A}/ph${n}/${i}.jpg'`).join(',');
+const twenty = as(A, `insert into posts (creator, title, grade, media_type, media_paths, duration) values ('あおい', '写真20枚', 'high1', 'image', array[${photos(20)}], 8) returning id`);
+check('写真は20枚まで投稿できる', twenty.ok, twenty.err);
+check('写真21枚は断る', !as(A, `insert into posts (creator, title, grade, media_type, media_paths, duration) values ('あおい', '写真21枚', 'high1', 'image', array[${photos(21)}], 8)`).ok);
+if (twenty.ok) as(A, `delete from posts where id = '${twenty.out.split('\n')[0]}'`);
 check('動画か写真だけ', !as(A, `insert into posts (creator, title, grade, media_type, media_paths, duration) values ('あおい', 't', 'high1', 'gif', array['${A}/p/0.gif'], 5)`).ok);
 const multi = as(A, `insert into posts (creator, title, grade, grades, media_type, media_paths, duration) values ('あおい', '学年いろいろ', 'junior3', array['junior3','high1'], 'video', array['${A}/m/0.mp4'], 30) returning array_to_string(grades, ',')`);
 check('ターゲット学年を複数入れられる', multi.ok && multi.out === 'junior3,high1', multi.out);

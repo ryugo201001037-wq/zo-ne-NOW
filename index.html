@@ -263,6 +263,23 @@
   .search-header h1{ font-size:26px; margin:0 0 4px; font-weight:900; }
   .search-header p{ margin:0; color:var(--muted); font-family:var(--font-ui); font-size:13px; }
 
+  .search-tools{ display:flex; align-items:center; gap:10px; padding:12px 20px 0; min-height:40px; }
+  .filter-toggle{
+    display:inline-flex; align-items:center; gap:6px; height:40px; padding:0 16px; border-radius:99px; flex-shrink:0;
+    font-family:var(--font-ui); font-size:13px; font-weight:700; background:rgba(255,255,255,.1); color:#fff;
+  }
+  .filter-toggle[aria-expanded="true"]{ background:#fff; color:var(--ink); }
+  .filter-count{ min-width:20px; height:20px; padding:0 6px; border-radius:99px; background:var(--ember); color:#fff; font-size:11px; display:inline-flex; align-items:center; justify-content:center; }
+  .filter-count[hidden], .filter-clear[hidden]{ display:none; }
+  .active-filters{ flex:1; min-width:0; font-family:var(--font-ui); font-size:12.5px; color:rgba(255,255,255,.7); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .filter-clear{ flex-shrink:0; height:40px; padding:0 6px; font-family:var(--font-ui); font-size:12.5px; font-weight:700; color:var(--mint); }
+  .filter-panel{ padding-bottom:6px; }
+  .filter-panel[hidden]{ display:none; }
+  /* よく使われているハッシュタグ：横にスクロール */
+  .tag-row{ display:flex; gap:8px; overflow-x:auto; padding:12px 20px 2px; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+  .tag-row::-webkit-scrollbar{ display:none; }
+  .tag-row:empty{ display:none; }
+  .tag-row .chip{ flex-shrink:0; white-space:nowrap; max-width:240px; overflow:hidden; text-overflow:ellipsis; }
   .filter-group{ padding:18px 20px 4px; }
   .filter-label{ font-family:var(--font-ui); font-size:11px; font-weight:700; letter-spacing:.06em; color:var(--muted); text-transform:uppercase; margin-bottom:10px; }
   .chip-row{ display:flex; flex-wrap:wrap; gap:8px; }
@@ -592,7 +609,7 @@
   .speed-chip.active span{ background:var(--ember); }
 
   .saved-grid{ padding:0; }
-  .saved-grid .result-title{ color:#fff; }
+  .saved-grid .result-title, #search-screen .result-title{ color:#fff; }
 
   /* ---- 投稿のプレビュー ---- */
   #preview-screen{ background:#000; z-index:20; }
@@ -1193,16 +1210,23 @@
         <button class="back-btn on-paper" id="search-back">←</button>
       </div>
       <h1>探す</h1>
-      <p>キーワードや学年・教科・単元から、いま必要な一本を見つける</p>
     </div>
     <div class="search-box">
       <input type="search" class="search-input" id="search-input" placeholder="キーワード・#ハッシュタグ・ユーザー名で探す" enterkeyhint="search" aria-label="キーワードで探す" />
     </div>
+    <!-- 絞り込みは、押したときだけ開く（いつも全部並べると、結果が画面の下に押し出されてしまうため） -->
+    <div class="search-tools">
+      <button class="filter-toggle" id="filter-toggle" aria-expanded="false" aria-controls="filter-panel">絞り込み<span class="filter-count" id="filter-count" hidden></span></button>
+      <span class="active-filters" id="active-filters"></span>
+      <button class="filter-clear" id="filter-clear" hidden>クリア</button>
+    </div>
+    <div class="tag-row" id="popular-tags" aria-label="よく使われているハッシュタグ"></div>
     <div class="user-results" id="user-results" hidden>
       <div class="filter-label">ユーザー</div>
       <div id="user-results-list"></div>
     </div>
 
+    <div class="filter-panel" id="filter-panel" hidden>
     <div class="filter-group">
       <div class="filter-label">種類</div>
       <div class="chip-row" id="kind-chips"></div>
@@ -1218,6 +1242,7 @@
     <div class="filter-group">
       <div class="filter-label">単元</div>
       <div class="chip-row" id="unit-chips"></div>
+    </div>
     </div>
 
     <div class="result-count" id="result-count"></div>
@@ -4079,6 +4104,9 @@ const gradientByKind = {
   motivation: 'linear-gradient(160deg, var(--cta-from), var(--cta-to))',
   trivia: 'linear-gradient(160deg, #8A5A00, #10131A)',
   vlog: 'linear-gradient(160deg, #7A2E5C, #10131A)',
+  knowledge: 'linear-gradient(160deg, #1E4F86, #10131A)',
+  method: 'linear-gradient(160deg, #2E6B3A, #10131A)',
+  break: 'linear-gradient(160deg, #8A5420, #10131A)',
   other: 'linear-gradient(160deg, #1E6B62, #10131A)',
 };
 function thumbGradientOf(v){
@@ -4102,7 +4130,53 @@ function metaTextOf(v){
   return parts.length ? parts.join(' ・ ') : kindLabelOf(v);
 }
 
+// 絞り込みの開け閉めと、いま効いている条件の表示
+const filterPanel = document.getElementById('filter-panel');
+document.getElementById('filter-toggle').addEventListener('click', ()=>{
+  const open = filterPanel.hidden;
+  filterPanel.hidden = !open;
+  document.getElementById('filter-toggle').setAttribute('aria-expanded', open);
+  if(open) usageEvent('検索の絞り込みを開いた');
+});
+document.getElementById('filter-clear').addEventListener('click', ()=>{
+  activeKind = activeGrade = activeSubject = activeUnit = 'all';
+  renderChips(); renderResults();
+});
+function renderFilterSummary(){
+  const parts = [
+    activeKind !== 'all' && labelOf(KINDS, activeKind),
+    activeGrade !== 'all' && labelOf(GRADES, activeGrade),
+    activeSubject !== 'all' && labelOf(SUBJECTS, activeSubject),
+    activeUnit !== 'all' && activeUnit,
+  ].filter(Boolean);
+  const count = document.getElementById('filter-count');
+  count.hidden = !parts.length;
+  count.textContent = parts.length;
+  document.getElementById('active-filters').textContent = parts.join('・');
+  document.getElementById('filter-clear').hidden = !parts.length;
+}
+// よく使われているハッシュタグ（何も入れていないときだけ、上に横並びで出す。押すとそのタグで探す）
+const POPULAR_TAG_COUNT = 15;
+function renderPopularTags(){
+  const row = document.getElementById('popular-tags');
+  if(searchInput.value.trim()){ row.innerHTML = ''; return; }
+  const counts = new Map();
+  VIDEOS.forEach(v=>{ if(!isHiddenVideo(v)) new Set(hashtagListOf(v)).forEach(t=> counts.set(t, (counts.get(t) || 0) + 1)); });
+  const top = [...counts].filter(([t])=> !['勉強', '中学生', '高校生'].includes(t)).sort((a, b)=> b[1] - a[1]).slice(0, POPULAR_TAG_COUNT);
+  row.innerHTML = top.map(([t])=> `<button class="chip" data-popular-tag="${escapeHtml(t)}">#${escapeHtml(t)}</button>`).join('');
+}
+document.getElementById('popular-tags').addEventListener('click', e=>{
+  const chip = e.target.closest('[data-popular-tag]');
+  if(!chip) return;
+  searchInput.value = '#' + chip.dataset.popularTag;
+  usageEvent('人気のハッシュタグから検索');
+  renderResults();
+  scheduleUserSearch();
+});
+
 function renderResults(){
+  renderFilterSummary();
+  renderPopularTags();
   const results = filteredVideos();
   document.getElementById('result-count').textContent = `${results.length}件の動画`;
   document.getElementById('empty-state').innerHTML = searchTerms().length

@@ -275,6 +275,7 @@ function startFakeSupabase() {
       if (!sessionStorage.getItem('seeded')) {
         sessionStorage.setItem('seeded', '1');
         localStorage.setItem('zonenow_first_try_shown', 'true'); // 「まずは5分だけ」は features.test.js で確かめる
+        localStorage.setItem('zonenow_intro_shown', 'true'); // はじめての使い方の説明は full.test.js で確かめる
         Object.entries(init).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v)));
       }
     }, [fake.url, init, config]);

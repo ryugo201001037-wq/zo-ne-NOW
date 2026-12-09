@@ -178,6 +178,20 @@
     background:rgba(16,19,26,.82); backdrop-filter:blur(10px);
   }
   #study-nudge.show{ display:flex; }
+  #intro-overlay{
+    position:absolute; inset:0; z-index:31; display:none;
+    align-items:center; justify-content:center; padding:0 28px;
+    background:rgba(16,19,26,.9); backdrop-filter:blur(10px);
+  }
+  #intro-overlay.show{ display:flex; }
+  .intro-steps{ list-style:none; margin:4px 0 26px; padding:0; text-align:left; display:flex; flex-direction:column; gap:16px; }
+  .intro-steps li{ display:flex; gap:14px; align-items:flex-start; }
+  .intro-num{
+    flex-shrink:0; width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    background:linear-gradient(135deg, var(--cta-from), var(--cta-to)); color:#fff; font-family:var(--font-ui); font-weight:900; font-size:14px;
+  }
+  .intro-steps b{ font-size:15px; }
+  .intro-steps p{ margin:2px 0 0; font-family:var(--font-ui); font-size:13px; line-height:1.6; color:rgba(255,255,255,.72); }
   .nudge-card{ width:100%; max-width:340px; text-align:center; }
   .nudge-icon{
     width:68px; height:68px; border-radius:50%; margin:0 auto 18px;
@@ -1192,6 +1206,19 @@
     </div>
 
     <div class="bottom-nav" data-active-nav="home"></div>
+
+    <!-- はじめての設定のあとに一度だけ：使い方を3つで説明 -->
+    <div id="intro-overlay" role="dialog" aria-modal="true" aria-labelledby="intro-title">
+      <div class="nudge-card">
+        <h2 class="nudge-title" id="intro-title">ゾーンNOWの使い方</h2>
+        <ol class="intro-steps">
+          <li><span class="intro-num">1</span><div><b>見る</b><p>勉強のショート動画を、上にスワイプして見よう</p></div></li>
+          <li><span class="intro-num">2</span><div><b>始める</b><p>やる気が出たら、タイマーで勉強スタート。5分だけでもOK</p></div></li>
+          <li><span class="intro-num">3</span><div><b>もらう</b><p>5分勉強するごとにガチャ1回。連続記録や友達とも競えるよ</p></div></li>
+        </ol>
+        <button class="study-btn primary full" id="intro-start">動画を見てみる</button>
+      </div>
+    </div>
 
     <div id="study-nudge" role="dialog" aria-modal="true" aria-labelledby="nudge-title">
       <div class="nudge-card">
@@ -3418,7 +3445,7 @@ function renderFeed(pinnedFirst){
 
 // スライドが画面に入ったとき：視聴本数を数え、一定本数ごとに勉強を促す。促さないときは再生
 function enterSlide(slide){
-  if(!slide || isStudyNudgeOpen()) return;
+  if(!slide || isStudyNudgeOpen() || document.getElementById('intro-overlay').classList.contains('show')) return;
   if(!countedSlides.has(slide)){
     if(viewedCount === FIRST_TRY_AFTER && lastNudgeAt !== viewedCount && !loadJSON(FIRST_TRY_KEY, false) && !loadStudyLog().length && !timerState.startedAt){
       lastNudgeAt = viewedCount;
@@ -6960,11 +6987,30 @@ document.getElementById('onboarding-submit').addEventListener('click', async ()=
   } else {
     renderFeed(SHARED_VIDEO || undefined); // 学年に合わせたおすすめで作り直す（共有リンクの動画は先頭のまま）
     showScreen('home');
-    showToast(`ようこそ、${name}さん`);
     startUsage('はじめての設定');
-    setTimeout(maybeSuggestReminder, 1500);
+    // 使い方を一度だけ見せる（ログでは、はじめて来た人の多くが30秒ほどで閉じていたため）。閉じたらリマインドをすすめる
+    if(!loadJSON(INTRO_KEY, false)) openIntro();
+    else { showToast(`ようこそ、${name}さん`); setTimeout(maybeSuggestReminder, 1500); }
     loadCloudPosts();
   }
+});
+
+// ---- はじめての人への使い方（1回だけ） ----
+const INTRO_KEY = 'zonenow_intro_shown';
+const introEl = document.getElementById('intro-overlay');
+function openIntro(){
+  saveJSON(INTRO_KEY, true);
+  deactivateSlide(currentSlide);
+  introEl.classList.add('show');
+  usageEvent('使い方の説明を表示');
+}
+document.getElementById('intro-start').addEventListener('click', ()=>{
+  introEl.classList.remove('show');
+  usageEvent('使い方の説明→動画を見てみる');
+  resumeFeed();
+  const p = loadProfile();
+  if(p) showToast(`ようこそ、${p.name}さん。上にスワイプしてみよう`);
+  setTimeout(maybeSuggestReminder, 1500);
 });
 
 // ---- プロフィール画面 ----

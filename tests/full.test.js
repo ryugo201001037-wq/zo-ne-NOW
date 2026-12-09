@@ -48,6 +48,11 @@ const { check, state, report } = createChecker();
   await page.click('#onboarding-submit');
   await page.waitForTimeout(300);
   check('完了するとホームへ', (await active()) === 'home-screen');
+  // はじめての人には、使い方を3つで一度だけ説明する（見る・始める・もらう）
+  check('はじめての設定のあとに、使い方の説明を出す', await page.isVisible('#intro-overlay') && (await page.$$('#intro-overlay .intro-steps li')).length === 3);
+  check('説明の間は、動画を再生しない', await evalq(() => !document.querySelector('#feed .short-slide.is-active')));
+  await page.click('#intro-start'); await page.waitForTimeout(300);
+  check('「動画を見てみる」で閉じて、動画が始まる', !(await page.isVisible('#intro-overlay')) && await evalq(() => !!document.querySelector('#feed .short-slide.is-active')) && (await toast()).includes('ようこそ'));
 
   // ===== B. ホーム（フィード） =====
   state.section = 'ホーム';

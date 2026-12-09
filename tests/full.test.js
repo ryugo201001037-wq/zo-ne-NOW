@@ -48,6 +48,11 @@ const { check, state, report } = createChecker();
   await page.click('#onboarding-submit');
   await page.waitForTimeout(300);
   check('完了するとホームへ', (await active()) === 'home-screen');
+  // はじめての人には、使い方を3つで一度だけ説明する（見る・始める・もらう）
+  check('はじめての設定のあとに、使い方の説明を出す', await page.isVisible('#intro-overlay') && (await page.$$('#intro-overlay .intro-steps li')).length === 3);
+  check('説明の間は、動画を再生しない', await evalq(() => !document.querySelector('#feed .short-slide.is-active')));
+  await page.click('#intro-start'); await page.waitForTimeout(300);
+  check('「動画を見てみる」で閉じて、動画が始まる', !(await page.isVisible('#intro-overlay')) && await evalq(() => !!document.querySelector('#feed .short-slide.is-active')) && (await toast()).includes('ようこそ'));
 
   // ===== B. ホーム（フィード） =====
   state.section = 'ホーム';
@@ -347,6 +352,14 @@ const { check, state, report } = createChecker();
   await nav('home');
   await page.click('#search-open-btn');
   check('検索画面が開く', (await active()) === 'search-screen');
+  check('絞り込みは閉じていて、結果がすぐ見える（画面の中に動画のカードがある）', !(await page.isVisible('#filter-panel')) && await page.$eval('#search-screen .result-card', el => el.getBoundingClientRect().top < window.innerHeight));
+  const popular = await page.$$eval('#popular-tags [data-popular-tag]', cs => cs.map(c => c.dataset.popularTag));
+  check('よく使われているハッシュタグを横に並べる（「勉強」など全部に付くものは出さない）', popular.length > 0 && !popular.includes('勉強'), popular.join(','));
+  await page.click(`#popular-tags [data-popular-tag="${popular[0]}"]`);
+  check('ハッシュタグを押すと、そのタグで探す', (await page.inputValue('#search-input')) === '#' + popular[0] && (await page.$$('#popular-tags [data-popular-tag]')).length === 0);
+  await page.fill('#search-input', '');
+  await page.click('#filter-toggle');
+  check('「絞り込み」を押すと条件が開く', await page.isVisible('#filter-panel') && (await page.getAttribute('#filter-toggle', 'aria-expanded')) === 'true');
   const searchKinds = await page.$$eval('#kind-chips .chip', cs => cs.map(c => c.textContent));
   check('検索の種類も、解説・問題・知識・豆知識・勉強法・やる気・Vlog・息抜きの順', searchKinds.join(',') === 'すべて,解説,問題,知識,豆知識,勉強法,やる気,Vlog,息抜き,その他', searchKinds);
   await page.click('#kind-chips .chip[data-id="trivia"]');
@@ -362,8 +375,11 @@ const { check, state, report } = createChecker();
   check('単元で絞れる', (await page.textContent('#result-count')) === '1件の動画');
   await page.click('#grade-chips .chip[data-id="high3"]');
   check('該当なしの表示', await shown('#empty-state'));
-  await page.click('#grade-chips .chip[data-id="all"]');
-  await page.click('#subject-chips .chip[data-id="all"]');
+  check('効いている条件を、閉じていても分かるように出す', (await page.textContent('#active-filters')) === '高校3年・数学・連立方程式' && (await page.textContent('#filter-count')) === '3', await page.textContent('#active-filters'));
+  await page.click('#filter-clear');
+  check('「クリア」で条件を全部はずす', (await page.textContent('#active-filters')) === '' && !(await page.isVisible('#filter-clear')) && await page.$eval('#grade-chips .chip.active', c => c.dataset.id === 'all'));
+  await page.click('#filter-toggle');
+  check('もう一度押すと閉じる', !(await page.isVisible('#filter-panel')));
   await page.click('.result-card[data-id="tr4"]');
   await page.waitForTimeout(300);
   check('選んだ動画がホームの先頭に来る', (await active()) === 'home-screen' && (await page.$eval('#feed .short-slide', s => s.dataset.id)) === 'tr4');
@@ -548,6 +564,7 @@ const { check, state, report } = createChecker();
   check('横スライドで3枚目へ', (await page.textContent(`${first} .photo-count`)) === '3/3');
   check('投稿フォームがリセットされる', await evalq(() => !document.getElementById('post-title').value && !postMusicId && !postHashtags.length));
   await page.click('#search-open-btn');
+  if (!(await page.isVisible('#filter-panel'))) await page.click('#filter-toggle');
   await page.click('#subject-chips .chip[data-id="other"]');
   check('投稿した単元で検索できる', (await page.$$eval('#unit-chips .chip', cs => cs.map(c => c.textContent))).includes('プログラミング'));
   await page.click('#search-back');
@@ -673,6 +690,8 @@ const { check, state, report } = createChecker();
   await page.clock.fastForward('20:00:00');
   await page.waitForTimeout(200);
   check('長時間でもタイマーは止まらない（上限なし）', (await page.textContent('#timer-toggle')) === '一時停止' && (await page.textContent('#timer-display')).startsWith('20:'));
+  // 時計を進めると、開いたときの「おかえり」の確認が出ることがある（ブラウザによる）。ここでは「まだ続ける」で閉じて、ボタンから記録する
+  if (await page.$eval('#confirm-dialog', el => el.classList.contains('show'))) await page.click('#confirm-cancel');
   await page.click('#timer-finish');
   // 3時間を超えると止め忘れかもしれないので、実際の時間を入れてもらう（本当に勉強したなら、その時間を入れれば記録できる）
   check('長時間のときは、実際に勉強した時間を確かめる', await page.isVisible('#confirm-input'));

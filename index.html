@@ -87,7 +87,7 @@
     background:#000; overflow:hidden;
   }
   .short-slide video, .short-slide .short-media-image{
-    position:absolute; inset:0; width:100%; height:100%; object-fit:cover;
+    position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:transparent;
   }
   /* 横長・正方形に近い動画や写真は、画面いっぱいに広げると切れすぎるので、全体を見せる（上下は黒）。縦長は画面いっぱいのまま */
   .short-slide video.fit-contain, .short-slide .short-media-image.fit-contain{ object-fit:contain; }
@@ -1082,6 +1082,8 @@
   /* ============================================================
      読み込み中・オフライン
   ============================================================ */
+  /* 動画の後ろの背景（ぼかした表紙）。動画が届くまでと、横長の動画の上下の余白に見える */
+  .slide-backdrop{ position:absolute; inset:-30px; z-index:0; filter:blur(22px) brightness(.55); transform:translateZ(0); pointer-events:none; }
   .video-status{
     position:absolute; inset:0; z-index:2; display:none; flex-direction:column; align-items:center; justify-content:center; gap:14px;
     pointer-events:none; font-family:var(--font-ui); font-size:13px; color:rgba(255,255,255,.85); text-align:center; padding:0 40px;
@@ -2998,6 +3000,7 @@ function createSlide(v){
   slide.dataset.music = track ? track.id : '';
   slide.innerHTML = `
     <div class="zone-meter"><div class="zone-meter-fill"></div></div>
+    ${isImage ? '' : `<div class="slide-backdrop" style="background:${escapeHtml(slideBackdropOf(v))}"></div>`}
     ${isImage ? photoMediaHtml(v) : `<video src="${v.short}" data-src="${v.short}"${coverUrlOf(v) ? ` poster="${escapeHtml(coverUrlOf(v))}"` : ''} muted playsinline preload="none"></video>
     <div class="video-status"><div class="spinner" aria-hidden="true"></div><p class="video-status-text"></p><button class="video-retry">もう一度読み込む</button></div>
     <div class="seek-bar" role="slider" aria-label="再生位置" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="seek-track"><div class="seek-fill"></div><div class="seek-thumb"></div></div></div>
@@ -6050,6 +6053,14 @@ function coverPathOf(v){
   return v && v.cloud && v.mediaType === 'video' && v.mediaPaths && v.mediaPaths[0] ? v.mediaPaths[0].replace(/[^/]+$/, 'cover.jpg') : '';
 }
 function coverUrlOf(v){ const path = coverPathOf(v); return path ? postFileUrl(path) : ''; }
+// 動画の後ろに敷く背景：表紙があれば表紙をぼかしたもの、なければ教科・種類の色。
+// 動画が届くまでの間や、横長の動画の上下の余白が、真っ黒にならないように（表紙は poster と同じ画像なので、通信は増えない）
+function slideBackdropOf(v){
+  const cover = coverUrlOf(v);
+  if(cover) return `center / cover no-repeat url("${cover}")`;
+  // 起動の途中（色の表がまだ読み込まれていないとき）は、決まった色にする
+  try{ return thumbGradientOf(v); }catch(e){ return 'linear-gradient(160deg, #23264A, #10131A)'; }
+}
 // 動画から1枚切り出す（最初の1秒あたり。短い動画は長さの1/3）。ほかのサイトの動画は crossOrigin で読む
 function captureCover(src, crossOrigin){
   return new Promise((resolve, reject)=>{

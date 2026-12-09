@@ -649,6 +649,9 @@ function startFakeSupabase() {
   check('検索画面を開くと、映っている表紙を読み込む', await waitFor(async () => (await thumbState()).loadedCover), JSON.stringify(await thumbState()));
   await op.click('#search-back'); await op.waitForTimeout(150);
   check('共有リンクの投稿が先頭に出る', await waitFor(() => op.$eval('#feed .short-slide:first-child', el => el.dataset.id).then(id => id === vpost.id)));
+  // 動画が届くまで真っ黒にならないよう、表紙をぼかして後ろに敷く（poster と同じ画像なので通信は増えない）
+  const backdrop = await op.$eval('#feed .short-slide:first-child', el => ({ poster: el.querySelector('video').getAttribute('poster'), bg: el.querySelector('.slide-backdrop').style.background }));
+  check('動画の後ろに、表紙をぼかした背景を敷く', !!backdrop.poster && backdrop.bg.includes(backdrop.poster.split('/').slice(-2).join('/')), JSON.stringify(backdrop));
   const src = await op.$eval('#feed .short-slide:first-child video', el => el.dataset.src);
   check('フィードでは、読み込み中に表紙を出す', (await op.$eval('#feed .short-slide:first-child video', el => el.getAttribute('poster'))) === `${fake.url}/storage/v1/object/public/posts/${coverOf(vpost)}`);
   check('動画はサーバーの公開URLから読む', src.startsWith(fake.url + '/storage/v1/object/public/posts/'));

@@ -436,6 +436,16 @@
   }
   .timer-display.running{ color:var(--mint); }
   .timer-actions{ display:flex; gap:10px; margin-top:16px; }
+  .quick-start{ display:flex; gap:8px; margin-top:14px; }
+  .quick-start[hidden]{ display:none; }
+  .quick-btn{
+    flex:1; min-height:44px; border-radius:12px; font-family:var(--font-ui); font-size:13.5px; font-weight:700;
+    background:rgba(255,255,255,.06); color:#fff; border:1px solid rgba(255,255,255,.14);
+  }
+  .quick-btn:active{ transform:scale(.97); }
+  .timer-target{ margin:12px 0 0; text-align:center; font-family:var(--font-ui); font-size:13px; font-weight:700; color:rgba(255,255,255,.75); }
+  .timer-target.done{ color:var(--mint); }
+  .timer-target[hidden]{ display:none; }
   .study-btn{
     flex:1; padding:13px; border-radius:14px; text-align:center;
     background:rgba(255,255,255,.08); color:#fff;
@@ -1334,6 +1344,13 @@
         <div class="timer-display" id="timer-display">00:00:00</div>
         <div class="chip-row subject-grid" id="timer-subject-chips"></div>
         <input type="text" class="post-input other-input" id="timer-subject-chips-other" placeholder="教科名を入力（例：情報）" maxlength="40" />
+        <!-- ワンタップで始める（時間を決めて始めると、その時間になったら知らせる。タイマーはそのまま続く） -->
+        <div class="quick-start" id="timer-quick">
+          <button class="quick-btn" data-minutes="5">5分だけ</button>
+          <button class="quick-btn" data-minutes="25">25分</button>
+          <button class="quick-btn" data-minutes="50">50分</button>
+        </div>
+        <p class="timer-target" id="timer-target" hidden></p>
         <div class="timer-actions">
           <button class="study-btn primary" id="timer-toggle">開始</button>
           <button class="study-btn" id="timer-finish">終了して記録</button>
@@ -3745,7 +3762,8 @@ document.getElementById('nudge-continue').addEventListener('click', ()=>{
 document.getElementById('nudge-start').addEventListener('click', ()=>{
   usageEvent('「勉強を始める」を選択');
   studyNudgeEl.classList.remove('show');
-  if(!timerState.startedAt){
+  if(nudgeIsFirstTry && !timerState.startedAt) startTimerFor(5, 'はじめての5分'); // 5分たったら知らせる
+  else if(!timerState.startedAt){
     usageEvent(`タイマー開始（${subjectLabelOf(timerState) || '教科未選択'}）`);
     timerState.startedAt = Date.now();
     saveTimer();
@@ -4541,6 +4559,7 @@ function timerElapsedMs(){
 }
 function saveTimer(){ saveJSON(STUDY_TIMER_KEY, timerState); }
 function resetTimer(){
+  cancelTargetNotice();
   timerState = { subject: timerState.subject, subjectOther: timerState.subjectOther, startedAt:null, accumulatedMs:0 };
   saveTimer();
 }
@@ -4554,7 +4573,65 @@ function renderTimerDisplay(){
   const el = document.getElementById('timer-display');
   el.textContent = formatClock(timerElapsedMs());
   el.classList.toggle('running', !!timerState.startedAt);
+  renderTimerTarget();
 }
+// 決めた時間（5分・25分・50分）までの残り。過ぎたら一度だけ知らせる（タイマーは止めない）
+function renderTimerTarget(){
+  const el = document.getElementById('timer-target');
+  const target = Number(timerState.targetMin) || 0;
+  const hasTime = !!timerState.startedAt || timerState.accumulatedMs > 0;
+  el.hidden = !target || !hasTime;
+  if(el.hidden) return;
+  const left = target * 60000 - timerElapsedMs();
+  const done = left <= 0;
+  el.classList.toggle('done', done);
+  el.textContent = done ? `${target}分たった！ このまま続けても、記録してもOK` : `${target}分まで あと${Math.ceil(left / 60000)}分`;
+  if(done && !timerState.targetDone && timerState.startedAt){
+    timerState.targetDone = true;
+    saveTimer();
+    tapFeedback('HEAVY');
+    if(screens.record.classList.contains('active')) showToast(`${target}分たったよ！ よくがんばった`);
+  }
+}
+// iPhoneアプリでは、決めた時間になったら通知でも知らせる（通知が許可されているときだけ。許可を聞くのはリマインドの設定から）
+const TARGET_NOTICE_ID = 2001;
+async function scheduleTargetNotice(){
+  const ln = reminderPlugin();
+  const target = Number(timerState.targetMin) || 0;
+  if(!ln || !target || !timerState.startedAt) return;
+  const at = timerState.startedAt + target * 60000 - timerState.accumulatedMs;
+  if(at <= Date.now() + 30000) return;
+  try{
+    const perm = await ln.checkPermissions();
+    if(perm.display !== 'granted') return;
+    await ln.schedule({ notifications: [{ id: TARGET_NOTICE_ID, title:'ゾーンNOW', body:`${target}分たったよ！ アプリに戻って記録しよう`, schedule:{ at: new Date(at), allowWhileIdle:true } }] });
+  }catch(e){}
+}
+function cancelTargetNotice(){
+  const ln = reminderPlugin();
+  if(ln) ln.cancel({ notifications: [{ id: TARGET_NOTICE_ID }] }).catch(()=>{});
+}
+// 時間を決めてワンタップで始める（教科を選んでいなければ、先に選んでもらう）
+function startTimerFor(minutes, source = 'ワンタップ'){
+  timerState.targetMin = minutes;
+  timerState.targetDone = false;
+  if(!timerState.startedAt){
+    usageEvent(`タイマー開始（${subjectLabelOf(timerState) || '教科未選択'}・${minutes}分・${source}）`);
+    timerState.startedAt = Date.now();
+  }
+  saveTimer();
+  scheduleTargetNotice();
+}
+document.getElementById('timer-quick').addEventListener('click', e=>{
+  const btn = e.target.closest('[data-minutes]');
+  if(!btn) return;
+  const subjectError = timerSubject.error('教科');
+  if(subjectError){ showToast('先に教科を選んでね'); return; }
+  startTimerFor(Number(btn.dataset.minutes));
+  tapFeedback();
+  renderTimer();
+  showToast(`スタート！ ${btn.dataset.minutes}分たったら知らせるね。スマホを置いて集中しよう`);
+});
 function renderTimer(){
   renderTimerDisplay();
   const running = !!timerState.startedAt;
@@ -4562,6 +4639,8 @@ function renderTimer(){
   document.getElementById('timer-toggle').textContent = running ? '一時停止' : (hasTime ? '再開' : '開始');
   document.getElementById('timer-finish').disabled = !hasTime;
   document.getElementById('timer-discard').style.display = hasTime ? 'block' : 'none';
+  document.getElementById('timer-quick').hidden = hasTime;
+  renderTimerTarget();
 }
 
 document.getElementById('timer-toggle').addEventListener('click', ()=>{
@@ -4569,9 +4648,11 @@ document.getElementById('timer-toggle').addEventListener('click', ()=>{
     timerState.accumulatedMs += Date.now() - timerState.startedAt;
     timerState.startedAt = null;
     usageEvent('タイマー一時停止');
+    cancelTargetNotice();
   } else {
     usageEvent(timerState.accumulatedMs ? 'タイマー再開' : `タイマー開始（${subjectLabelOf(timerState) || '教科未選択'}）`);
     timerState.startedAt = Date.now();
+    scheduleTargetNotice();
   }
   saveTimer();
   renderTimer();

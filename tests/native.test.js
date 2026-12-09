@@ -122,6 +122,19 @@ async function open(browser, native, { reminderAsked = true } = {}) {
   check('楽曲を流しているとき、止まっている音は、指を離したときに鳴らせる状態に戻す', (await unlockCount(true, false)) === 1);
   check('楽曲を流していないときは、音の部品を勝手に戻さない', (await unlockCount(false, false)) === 0);
   check('動画を軽くしている間は、音の部品を勝手に戻さない（軽くする処理が止まらないように）', (await unlockCount(true, true)) === 0);
+  // ワンタップのタイマー：決めた時間になったら通知でも知らせる（通知が許可されているときだけ）
+  const targetNotice = async granted => p.evaluate(async granted => {
+    window.__ln.asked = 1; window.__ln.permission = granted ? 'granted' : 'denied'; window.__ln.scheduled = [];
+    resetTimer(); startTimerFor(25);
+    await new Promise(r => setTimeout(r, 50));
+    const n = window.__ln.scheduled.find(x => x.id === 2001);
+    const result = n ? { body: n.body, minutes: Math.round((new Date(n.schedule.at).getTime() - Date.now()) / 60000) } : null;
+    resetTimer();
+    return result;
+  }, granted);
+  const notice = await targetNotice(true);
+  check('25分で始めると、25分後に「25分たったよ」の通知を予約する', !!notice && notice.minutes === 25 && notice.body.includes('25分たったよ'), JSON.stringify(notice));
+  check('通知が許可されていなければ、予約しない（許可も聞かない）', (await targetNotice(false)) === null);
   check('AIの回答は選んでコピーできる', await p.evaluate(() => { const b = document.createElement('div'); b.className = 'ai-bubble'; document.body.appendChild(b); const v = getComputedStyle(b).userSelect || getComputedStyle(b).webkitUserSelect; b.remove(); return v === 'text'; }));
   check('エラーなし', !app.errors.length, app.errors.join(' / '));
   await app.context.close();

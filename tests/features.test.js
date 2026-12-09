@@ -20,7 +20,9 @@ async function openApp(browser, { name, grade = 'junior2', log = [], ua } = {}) 
     }
   }, [name, grade, log]);
   await page.goto(APP_URL);
-  await page.waitForTimeout(400);
+  // 開いて1.2秒後に「タイマーが動いていたら、おかえり」の確認がある。それが済んでからテストを始める
+  // （先にテストでタイマーを動かすと、その確認が出て邪魔をすることがある）
+  await page.waitForTimeout(1400);
   return { context, page, errors };
 }
 const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '', seconds: minutes * 60, date: dayKey(daysAgo), source: 'manual', createdAt: Date.now() - daysAgo * 1000 });
@@ -344,6 +346,7 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
     await fp.click('#nudge-start'); await fp.waitForTimeout(200);
     check('押すとタイマーが動き、記録の画面へ', (await active(fp)) === 'record-screen' && (await fp.textContent('#timer-toggle')) === '一時停止');
     check('教科を選ぶよう伝える', (await toast(fp)).includes('教科を選んで'));
+    check('「まずは5分」から始めると、5分を目標にする', await fp.evaluate(() => timerState.targetMin === 5) && (await fp.textContent('#timer-target')).includes('5分まで'));
     await fp.click('#timer-subject-chips .chip[data-id="math"]');
     await fp.evaluate(() => { timerState.startedAt = Date.now() - 6 * 60 * 1000; saveTimer(); });
     const spinsBefore = await fp.evaluate(() => loadGacha().spins);
@@ -364,6 +367,34 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
     for (let k = 1; k <= 6; k++) await scrollTo(f2.page, k);
     check('もう記録がある人には出さない', !(await f2.page.$eval('#study-nudge', el => el.classList.contains('show'))));
     await f2.context.close();
+  }
+
+  // ========== ワンタップでタイマー（5分だけ・25分・50分） ==========
+  state.section = 'ワンタップでタイマー';
+  {
+    const q = await openApp(browser, { name: 'いっぱつ', log: [entry('q0', 'math', 20, 1)] });
+    const qp = q.page;
+    await qp.evaluate(() => localStorage.setItem('zonenow_reminder_asked', '1'));
+    await nav(qp, 'record');
+    const quick = await qp.$$eval('#timer-quick [data-minutes]', bs => bs.map(b => b.textContent));
+    check('記録画面に「5分だけ・25分・50分」のボタン', quick.join(',') === '5分だけ,25分,50分' && await qp.isVisible('#timer-quick'), quick.join(','));
+    await qp.click('#timer-quick [data-minutes="25"]');
+    check('教科を選んでいなければ、先に選んでもらう（まだ始めない）', (await toast(qp)).includes('教科を選んで') && await qp.evaluate(() => !timerState.startedAt));
+    await qp.click('#timer-subject-chips .chip[data-id="english"]');
+    await qp.click('#timer-quick [data-minutes="25"]'); await qp.waitForTimeout(150);
+    check('押すとすぐタイマーが動き、25分を目標にする', await qp.evaluate(() => !!timerState.startedAt && timerState.targetMin === 25) && (await qp.textContent('#timer-toggle')) === '一時停止');
+    check('残りの時間を出す', (await qp.textContent('#timer-target')) === '25分まで あと25分', await qp.textContent('#timer-target'));
+    check('動いている間は、ワンタップのボタンを隠す', !(await qp.isVisible('#timer-quick')));
+    await qp.evaluate(() => { timerState.startedAt = Date.now() - 26 * 60 * 1000; saveTimer(); renderTimerDisplay(); });
+    await qp.waitForTimeout(150);
+    check('時間になったら「25分たった！」と知らせる（タイマーは止めない）', (await qp.textContent('#timer-target')).includes('25分たった') && (await toast(qp)).includes('25分たったよ') && await qp.evaluate(() => !!timerState.startedAt));
+    await qp.click('#timer-finish'); await qp.waitForTimeout(200);
+    check('記録すると目標も消え、ボタンがまた出る', await qp.evaluate(() => !timerState.targetMin) && await qp.isVisible('#timer-quick') && !(await qp.isVisible('#timer-target')));
+    await qp.click('#timer-toggle'); await qp.waitForTimeout(100);
+    check('ふつうの「開始」では目標なし', !(await qp.isVisible('#timer-target')));
+    await qp.click('#timer-discard'); await qp.click('#confirm-ok');
+    check('エラーなし（ワンタップ）', !q.errors.length, q.errors.join(' / '));
+    await q.context.close();
   }
 
   // ========== 止め忘れで長く動いたタイマー ==========

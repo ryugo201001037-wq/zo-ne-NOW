@@ -939,6 +939,11 @@ function startFakeSupabase() {
     const hp = host.page;
     const hostUid = await hp.evaluate(() => cloudUserId());
     await waitFor(() => fake.profiles.has(hostUid));
+    await hp.evaluate(() => showScreen('profile')); await hp.waitForTimeout(200);
+    check('友達がまだいなければ、プロフィールに「友達を招待しよう」', await hp.isVisible('#profile-invite'));
+    await hp.click('#profile-invite');
+    check('押すと友達のタブを開いて、招待リンクを送れる', await waitFor(async () => (await hp.$eval('.screen.active', el => el.id)) === 'people-screen' && await hp.$eval('#share-sheet', el => el.classList.contains('show'))));
+    await hp.click('#share-sheet-close');
     await hp.evaluate(() => { peopleTab = 'following'; showScreen('people'); }); await hp.waitForTimeout(150);
     check('「友達を招待する」は友達のタブだけに出る', !(await hp.isVisible('#invite-friend-btn')));
     await hp.click('.people-tab[data-tab="friends"]'); await hp.waitForTimeout(200);
@@ -973,6 +978,8 @@ function startFakeSupabase() {
     check('招待された人の友達の一覧に、招待した人が出る', await waitFor(async () => (await gp.textContent('#people-list')).includes('さそう')));
     await hp.evaluate(() => loadCloudFriends().then(() => renderPeopleScreen()));
     check('招待した人の友達の一覧にも出る', await waitFor(async () => (await hp.textContent('#people-list')).includes('まねかれ')));
+    await hp.evaluate(() => showScreen('profile'));
+    check('友達ができたら、プロフィールの招待のすすめは消える', await waitFor(async () => !(await hp.isVisible('#profile-invite'))));
     // 自分の招待リンクを自分で開いても、何も起きない
     await hp.evaluate(code => { localStorage.setItem('zonenow_pending_invite', JSON.stringify(code)); return acceptPendingInvite(); }, inviteUrl.split('invite=')[1]);
     check('自分の招待リンクでは何も起きない', !fake.follows.some(f => f.follower_id === hostUid && f.followee_id === hostUid));

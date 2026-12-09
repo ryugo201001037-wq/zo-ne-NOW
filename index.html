@@ -799,6 +799,16 @@
   .profile-study-row{
     display:flex; gap:10px; margin:0 0 18px;
   }
+  .profile-invite{
+    display:flex; align-items:center; gap:14px; width:100%; margin:0 0 20px; padding:14px 16px; border-radius:16px; text-align:left;
+    background:linear-gradient(135deg, rgba(91,110,245,.22), rgba(139,92,246,.18)); border:1px solid rgba(139,92,246,.35); color:#fff;
+  }
+  .profile-invite[hidden]{ display:none; }
+  .profile-invite-icon{ flex-shrink:0; width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg, var(--cta-from), var(--cta-to)); }
+  .profile-invite-icon svg{ width:20px; height:20px; }
+  .profile-invite-text{ display:flex; flex-direction:column; gap:3px; font-family:var(--font-ui); }
+  .profile-invite-text b{ font-size:14px; }
+  .profile-invite-text span{ font-size:12px; line-height:1.55; color:rgba(255,255,255,.72); }
   .profile-study-row > div{
     flex:1; min-width:0; text-align:center;
     background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.1); border-radius:12px; padding:8px 6px;
@@ -1521,6 +1531,12 @@
         <div><span class="profile-study-label">今日の勉強</span><span class="profile-study-value" id="profile-study-today">0分</span></div>
         <div><span class="profile-study-label">直近7日間</span><span class="profile-study-value" id="profile-study-week">0分</span></div>
       </div>
+
+      <!-- 友達がまだいない人に：招待をすすめる（友達がいると、勉強時間を見せ合えて続けやすい） -->
+      <button class="profile-invite" id="profile-invite" hidden>
+        <span class="profile-invite-icon" id="profile-invite-icon"></span>
+        <span class="profile-invite-text"><b>友達を招待しよう</b><span>リンクから始めた人と自動で友達になって、今日の勉強時間を見せ合えます</span></span>
+      </button>
 
       <div class="record-block" style="margin-top:0; margin-bottom:22px;">
         <div class="profile-tabs" role="tablist">
@@ -7014,6 +7030,16 @@ document.getElementById('intro-start').addEventListener('click', ()=>{
 });
 
 // ---- プロフィール画面 ----
+// 友達がまだいなければ、招待をすすめる（サーバーにつながるときだけ）
+function renderProfileInvite(){
+  document.getElementById('profile-invite').hidden = !cloudEnabled() || loadJSON(FRIENDS_KEY, []).length > 0;
+}
+document.getElementById('profile-invite-icon').innerHTML = icon('users');
+document.getElementById('profile-invite').addEventListener('click', ()=>{
+  usageEvent('プロフィールから友達を招待');
+  openPeople('friends');
+  document.getElementById('invite-friend-btn').click();
+});
 document.getElementById('profile-edit').addEventListener('click', openProfileEditor);
 document.getElementById('profile-gear').innerHTML = icon('gear');
 document.getElementById('profile-gear').addEventListener('click', ()=> showScreen('settings'));
@@ -7042,6 +7068,7 @@ function renderProfileScreen(){
   document.getElementById('profile-followers-count').textContent = loadJSON(FOLLOWERS_KEY, []).length;
   loadCloudFollowers();
   document.getElementById('profile-friends-count').textContent = loadJSON(FRIENDS_KEY, []).length;
+  renderProfileInvite();
   loadCloudFriends();
   updateNotifyBadges();
 
@@ -7121,6 +7148,7 @@ function loadCloudFriends(){
         lastDate: r.last_date || null,
       })));
       document.getElementById('profile-friends-count').textContent = data.length;
+      renderProfileInvite();
       if(screens.people.classList.contains('active') && peopleTab === 'friends') renderPeopleScreen();
     }catch(e){
       // 電波がないなど：前に読んだ分を出しておく

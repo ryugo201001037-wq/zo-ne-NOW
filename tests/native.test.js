@@ -122,7 +122,7 @@ async function open(browser, native, { reminderAsked = true } = {}) {
   check('楽曲を流しているとき、止まっている音は、指を離したときに鳴らせる状態に戻す', (await unlockCount(true, false)) === 1);
   check('楽曲を流していないときは、音の部品を勝手に戻さない', (await unlockCount(false, false)) === 0);
   check('動画を軽くしている間は、音の部品を勝手に戻さない（軽くする処理が止まらないように）', (await unlockCount(true, true)) === 0);
-  // ワンタップのタイマー：決めた時間になったら通知でも知らせる（通知が許可されているときだけ）
+  // 「まずは5分だけ」から始めたタイマー：決めた時間になったら通知でも知らせる（通知が許可されているときだけ）
   const targetNotice = async granted => p.evaluate(async granted => {
     window.__ln.asked = 1; window.__ln.permission = granted ? 'granted' : 'denied'; window.__ln.scheduled = [];
     resetTimer(); startTimerFor(25);

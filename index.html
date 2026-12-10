@@ -450,13 +450,6 @@
   }
   .timer-display.running{ color:var(--mint); }
   .timer-actions{ display:flex; gap:10px; margin-top:16px; }
-  .quick-start{ display:flex; gap:8px; margin-top:14px; }
-  .quick-start[hidden]{ display:none; }
-  .quick-btn{
-    flex:1; min-height:44px; border-radius:12px; font-family:var(--font-ui); font-size:13.5px; font-weight:700;
-    background:rgba(255,255,255,.06); color:#fff; border:1px solid rgba(255,255,255,.14);
-  }
-  .quick-btn:active{ transform:scale(.97); }
   .timer-target{ margin:12px 0 0; text-align:center; font-family:var(--font-ui); font-size:13px; font-weight:700; color:rgba(255,255,255,.75); }
   .timer-target.done{ color:var(--mint); }
   .timer-target[hidden]{ display:none; }
@@ -1381,12 +1374,6 @@
         <div class="timer-display" id="timer-display">00:00:00</div>
         <div class="chip-row subject-grid" id="timer-subject-chips"></div>
         <input type="text" class="post-input other-input" id="timer-subject-chips-other" placeholder="教科名を入力（例：情報）" maxlength="40" />
-        <!-- ワンタップで始める（時間を決めて始めると、その時間になったら知らせる。タイマーはそのまま続く） -->
-        <div class="quick-start" id="timer-quick">
-          <button class="quick-btn" data-minutes="5">5分だけ</button>
-          <button class="quick-btn" data-minutes="25">25分</button>
-          <button class="quick-btn" data-minutes="50">50分</button>
-        </div>
         <p class="timer-target" id="timer-target" hidden></p>
         <div class="timer-actions">
           <button class="study-btn primary" id="timer-toggle">開始</button>
@@ -4654,8 +4641,8 @@ function cancelTargetNotice(){
   const ln = reminderPlugin();
   if(ln) ln.cancel({ notifications: [{ id: TARGET_NOTICE_ID }] }).catch(()=>{});
 }
-// 時間を決めてワンタップで始める（教科を選んでいなければ、先に選んでもらう）
-function startTimerFor(minutes, source = 'ワンタップ'){
+// 時間を決めて始める（はじめての人への「まずは5分だけ」から使う。その時間になったら知らせる）
+function startTimerFor(minutes, source = 'はじめての5分'){
   timerState.targetMin = minutes;
   timerState.targetDone = false;
   if(!timerState.startedAt){
@@ -4665,16 +4652,7 @@ function startTimerFor(minutes, source = 'ワンタップ'){
   saveTimer();
   scheduleTargetNotice();
 }
-document.getElementById('timer-quick').addEventListener('click', e=>{
-  const btn = e.target.closest('[data-minutes]');
-  if(!btn) return;
-  const subjectError = timerSubject.error('教科');
-  if(subjectError){ showToast('先に教科を選んでね'); return; }
-  startTimerFor(Number(btn.dataset.minutes));
-  tapFeedback();
-  renderTimer();
-  showToast(`スタート！ ${btn.dataset.minutes}分たったら知らせるね。スマホを置いて集中しよう`);
-});
+
 function renderTimer(){
   renderTimerDisplay();
   const running = !!timerState.startedAt;
@@ -4682,7 +4660,6 @@ function renderTimer(){
   document.getElementById('timer-toggle').textContent = running ? '一時停止' : (hasTime ? '再開' : '開始');
   document.getElementById('timer-finish').disabled = !hasTime;
   document.getElementById('timer-discard').style.display = hasTime ? 'block' : 'none';
-  document.getElementById('timer-quick').hidden = hasTime;
   renderTimerTarget();
 }
 

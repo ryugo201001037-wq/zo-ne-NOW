@@ -369,34 +369,6 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
     await f2.context.close();
   }
 
-  // ========== ワンタップでタイマー（5分だけ・25分・50分） ==========
-  state.section = 'ワンタップでタイマー';
-  {
-    const q = await openApp(browser, { name: 'いっぱつ', log: [entry('q0', 'math', 20, 1)] });
-    const qp = q.page;
-    await qp.evaluate(() => localStorage.setItem('zonenow_reminder_asked', '1'));
-    await nav(qp, 'record');
-    const quick = await qp.$$eval('#timer-quick [data-minutes]', bs => bs.map(b => b.textContent));
-    check('記録画面に「5分だけ・25分・50分」のボタン', quick.join(',') === '5分だけ,25分,50分' && await qp.isVisible('#timer-quick'), quick.join(','));
-    await qp.click('#timer-quick [data-minutes="25"]');
-    check('教科を選んでいなければ、先に選んでもらう（まだ始めない）', (await toast(qp)).includes('教科を選んで') && await qp.evaluate(() => !timerState.startedAt));
-    await qp.click('#timer-subject-chips .chip[data-id="english"]');
-    await qp.click('#timer-quick [data-minutes="25"]'); await qp.waitForTimeout(150);
-    check('押すとすぐタイマーが動き、25分を目標にする', await qp.evaluate(() => !!timerState.startedAt && timerState.targetMin === 25) && (await qp.textContent('#timer-toggle')) === '一時停止');
-    check('残りの時間を出す', (await qp.textContent('#timer-target')) === '25分まで あと25分', await qp.textContent('#timer-target'));
-    check('動いている間は、ワンタップのボタンを隠す', !(await qp.isVisible('#timer-quick')));
-    await qp.evaluate(() => { timerState.startedAt = Date.now() - 26 * 60 * 1000; saveTimer(); renderTimerDisplay(); });
-    await qp.waitForTimeout(150);
-    check('時間になったら「25分たった！」と知らせる（タイマーは止めない）', (await qp.textContent('#timer-target')).includes('25分たった') && (await toast(qp)).includes('25分たったよ') && await qp.evaluate(() => !!timerState.startedAt));
-    await qp.click('#timer-finish'); await qp.waitForTimeout(200);
-    check('記録すると目標も消え、ボタンがまた出る', await qp.evaluate(() => !timerState.targetMin) && await qp.isVisible('#timer-quick') && !(await qp.isVisible('#timer-target')));
-    await qp.click('#timer-toggle'); await qp.waitForTimeout(100);
-    check('ふつうの「開始」では目標なし', !(await qp.isVisible('#timer-target')));
-    await qp.click('#timer-discard'); await qp.click('#confirm-ok');
-    check('エラーなし（ワンタップ）', !q.errors.length, q.errors.join(' / '));
-    await q.context.close();
-  }
-
   // ========== 止め忘れで長く動いたタイマー ==========
   state.section = '長すぎる記録';
   {

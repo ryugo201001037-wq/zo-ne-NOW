@@ -104,8 +104,14 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
   check('次の動画が再生される', await page.evaluate(() => !!currentSlide && currentSlide.classList.contains('is-active')));
   const creator = await page.evaluate(() => VIDEOS.find(v => v.id === currentSlide.dataset.id).creator);
   await page.evaluate(() => currentSlide.querySelector('[data-role="share"]').click());
+  check('シェアに「〇〇をブロック」がある', (await page.textContent('#share-hide-creator')) === `${creator}をブロック（動画とコメントを表示しない）`);
+  // ブロックする前に、その人のコメントが1件ある動画を用意しておく（ブロックしたらコメントも出なくなる）
+  await page.evaluate(creator => { localStorage.setItem('zonenow_comments', JSON.stringify({ [VIDEOS[0].id]: [{ id: 'bc1', author: creator, text: 'ブロックされる人のコメント', createdAt: Date.now() }, { id: 'bc2', author: 'ほかの人', text: 'ふつうのコメント', createdAt: Date.now() }] })); }, creator);
   await page.click('[data-hide="creator"]');
   await page.waitForTimeout(300);
+  check('ブロックしたと伝える', (await toast(page)).includes('ブロックしました'));
+  const commentsShown = await page.evaluate(() => { commentVideo = VIDEOS[0]; return commentsOfCurrent().map(c => c.text); });
+  check('ブロックした人のコメントは出ない（ほかの人のコメントは出る）', !commentsShown.includes('ブロックされる人のコメント') && commentsShown.includes('ふつうのコメント'), commentsShown.join(','));
   for (let i = 1; i <= 12; i++) { await page.evaluate(i => { const f = document.getElementById('feed'); f.scrollTop = i * f.clientHeight; }, i); await page.waitForTimeout(80); }
   const shownCreators = await page.$$eval('#feed .short-slide', (ss) => ss.map(s => VIDEOS.find(v => v.id === s.dataset.id).creator));
   check('ブロックしたクリエイターの動画が出ない', !shownCreators.includes(creator), creator);
@@ -116,10 +122,10 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
   await page.click('#profile-gear');
   await page.waitForTimeout(150);
   check('設定画面が開く', (await active(page)) === 'settings-screen');
-  check('ブロック中のクリエイターが並ぶ', (await page.textContent('#settings-blocked')).includes(creator));
+  check('ブロックしたユーザーが並ぶ', (await page.textContent('#settings-blocked')).includes(creator) && (await page.textContent(`[data-unblock="${creator}"]`)) === 'ブロック解除');
   check('興味なしの本数', (await page.textContent('#settings-hidden-count')).includes('1本'));
   await page.click(`[data-unblock="${creator}"]`);
-  check('ブロックを解除できる', (await toast(page)).includes('また表示') && !(await page.textContent('#settings-blocked')).includes(creator));
+  check('ブロックを解除できる', (await toast(page)).includes('ブロックを解除') && !(await page.textContent('#settings-blocked')).includes(creator));
   await page.click('#settings-hidden-reset');
   check('興味なしを戻せる', await page.evaluate(() => JSON.parse(localStorage.getItem('zonenow_hidden_videos')).length === 0));
   await page.screenshot({ path: OUT + 'features-settings.png' });

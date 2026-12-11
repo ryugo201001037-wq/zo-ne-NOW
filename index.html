@@ -1549,6 +1549,7 @@
       <div class="user-head">
         <div class="avatar" id="user-avatar"></div>
         <button class="people-action" id="user-follow"></button>
+        <button class="people-action" id="user-block">ブロック</button>
       </div>
       <div class="profile-tabs"><span class="profile-tab active">投稿 <span id="user-posts-count"></span></span></div>
       <div class="result-grid saved-grid" id="user-grid"></div>
@@ -1636,9 +1637,9 @@
       </div>
 
       <div class="settings-section">
-        <div class="record-section-title">表示しないクリエイター</div>
+        <div class="record-section-title">ブロックしたユーザー</div>
         <div id="settings-blocked"></div>
-        <p class="settings-text" id="settings-blocked-empty">ありません。動画の「シェア」から、見たくないクリエイターを表示しないようにできます。</p>
+        <p class="settings-text" id="settings-blocked-empty">ありません。動画の「シェア」やユーザーのページから、ブロックできます（その人の動画とコメントが表示されなくなります）。</p>
         <div class="settings-row" id="settings-hidden-row">
           <span id="settings-hidden-count"></span>
           <button class="people-action" id="settings-hidden-reset">すべて戻す</button>
@@ -1825,7 +1826,7 @@
       <p class="sheet-note" id="share-note"></p>
       <div class="share-hide" id="share-hide-options">
         <button class="share-hide-btn" data-hide="video">興味なし（この動画を表示しない）</button>
-        <button class="share-hide-btn" data-hide="creator" id="share-hide-creator">このクリエイターの動画を表示しない</button>
+        <button class="share-hide-btn" data-hide="creator" id="share-hide-creator">このユーザーをブロック</button>
         <button class="share-hide-btn" id="share-report">通報する</button>
       </div>
     </div>
@@ -3854,7 +3855,12 @@ function updateCloudCommentCount(id){
   const st = cloudStats.get(id);
   if(st && cloudComments){ st.comments = cloudComments.length; syncEngagement(id); }
 }
-function commentsOfCurrent(){ return commentVideo.cloud ? (cloudComments || []) : loadComments(commentVideo.id); }
+// ブロックした人のコメントは出さない
+function commentsOfCurrent(){
+  const list = commentVideo.cloud ? (cloudComments || []) : loadComments(commentVideo.id);
+  const blocked = storedSet(BLOCKED_CREATORS_KEY);
+  return blocked.size ? list.filter(c=> !blocked.has(c.author)) : list;
+}
 // 消せるのは：自分のコメント（名前を変えたあとでも）と、自分の投稿についたコメント
 function canDeleteComment(c){
   if(!commentVideo.cloud) return true; // 端末の中のコメントは、すべてこの端末で自分が書いたもの
@@ -3973,7 +3979,7 @@ function openShareSheet(target){
   // 「興味なし」は他の人の動画だけ。通報はみんなの投稿（サーバーにある投稿）だけ
   const othersVideo = !!v && !isMyVideo(v);
   document.getElementById('share-hide-options').style.display = othersVideo ? 'block' : 'none';
-  if(othersVideo) document.getElementById('share-hide-creator').textContent = `${v.creator}の動画を表示しない`;
+  if(othersVideo) document.getElementById('share-hide-creator').textContent = `${v.creator}をブロック（動画とコメントを表示しない）`;
   document.getElementById('share-report').style.display = othersVideo && v.cloud ? 'block' : 'none';
   shareSheet.classList.add('show');
 }
@@ -4071,7 +4077,7 @@ function hideFromFeed(v, what, message){
   }
   renderResults();
   updateFeedEmpty();
-  showToast(message || (what === 'creator' ? `${v.creator}の動画を表示しないようにしました（設定で戻せます）` : 'この動画を表示しないようにしました（設定で戻せます）'));
+  showToast(message || (what === 'creator' ? `${v.creator}をブロックしました。動画とコメントが表示されなくなります（設定で解除できます）` : 'この動画を表示しないようにしました（設定で戻せます）'));
 }
 
 // 共有リンク（?v=動画ID）から開いたときは、その動画をフィードの先頭にする
@@ -4428,6 +4434,21 @@ userResultsList.addEventListener('click', e=>{
 
 // ---- ほかの人の投稿一覧 ----
 let userScreenTarget = null, userScreenBack = 'search', userScreenSeq = 0;
+// ユーザーのページからブロック：その人の動画とコメントを、この端末で表示しない（設定から解除できる）
+document.getElementById('user-block').addEventListener('click', async ()=>{
+  const user = userScreenTarget;
+  if(!user) return;
+  if(!await confirmDialog(`${user.name}をブロックしますか？ この人の動画とコメントが表示されなくなります（設定から解除できます）。ひどい投稿は「通報」もしてください。`, 'ブロックする')) return;
+  const list = loadJSON(BLOCKED_CREATORS_KEY, []);
+  if(!list.includes(user.name)) list.push(user.name);
+  saveJSON(BLOCKED_CREATORS_KEY, list);
+  if(isFollowing(user.id)){ setFollowing(user.id, false, user.name); syncFollowButtons(user.id, false); }
+  usageEvent('ユーザーをブロック');
+  renderFeed();
+  renderResults();
+  showScreen(userScreenBack === 'user' ? 'home' : userScreenBack);
+  showToast(`${user.name}をブロックしました`);
+});
 function activeScreenName(){ return Object.keys(screens).find(k=> screens[k].classList.contains('active')) || 'home'; }
 async function openUserProfile(user){
   const myId = await cloudUserId().catch(()=> null);
@@ -7565,7 +7586,7 @@ function renderSettingsScreen(){
   renderShareStudy();
   const blocked = loadJSON(BLOCKED_CREATORS_KEY, []);
   document.getElementById('settings-blocked').innerHTML = blocked.map(name=>`
-    <div class="settings-row"><span>${escapeHtml(name)}</span><button class="people-action" data-unblock="${escapeHtml(name)}">表示する</button></div>
+    <div class="settings-row"><span>${escapeHtml(name)}</span><button class="people-action" data-unblock="${escapeHtml(name)}">ブロック解除</button></div>
   `).join('');
   document.getElementById('settings-blocked-empty').style.display = blocked.length ? 'none' : 'block';
   const hidden = loadJSON(HIDDEN_VIDEOS_KEY, []).length;
@@ -7584,7 +7605,8 @@ document.getElementById('settings-blocked').addEventListener('click', e=>{
   const btn = e.target.closest('[data-unblock]');
   if(!btn) return;
   saveJSON(BLOCKED_CREATORS_KEY, loadJSON(BLOCKED_CREATORS_KEY, []).filter(n=> n !== btn.dataset.unblock));
-  afterUnhide(`${btn.dataset.unblock}の動画をまた表示します`);
+  usageEvent('ブロック解除');
+  afterUnhide(`${btn.dataset.unblock}のブロックを解除しました`);
 });
 document.getElementById('settings-hidden-reset').addEventListener('click', ()=>{
   saveJSON(HIDDEN_VIDEOS_KEY, []);

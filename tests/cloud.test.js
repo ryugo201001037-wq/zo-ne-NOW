@@ -983,6 +983,13 @@ function startFakeSupabase() {
     // 自分の招待リンクを自分で開いても、何も起きない
     await hp.evaluate(code => { localStorage.setItem('zonenow_pending_invite', JSON.stringify(code)); return acceptPendingInvite(); }, inviteUrl.split('invite=')[1]);
     check('自分の招待リンクでは何も起きない', !fake.follows.some(f => f.follower_id === hostUid && f.followee_id === hostUid));
+    // ユーザーのページからブロックできる（フォローも外れる）
+    await gp.evaluate(id => openUserProfile({ id, name: 'さそう' }), hostUid); await gp.waitForTimeout(300);
+    check('ユーザーのページに「ブロック」', await gp.isVisible('#user-block'));
+    await gp.click('#user-block');
+    check('ブロックの前に確認する（解除できること・通報のことも伝える）', (await gp.textContent('#confirm-message')).includes('解除できます'));
+    await gp.click('#confirm-ok'); await gp.waitForTimeout(300);
+    check('ブロックすると、その人をブロックの一覧に入れ、フォローも外す', await gp.evaluate(id => JSON.parse(localStorage.getItem('zonenow_blocked_creators')).includes('さそう') && !isFollowing(id), hostUid) && (await toast(gp)).includes('ブロックしました'));
     check('エラーなし（友達招待）', !host.errors.length && !guest.errors.length, [...host.errors, ...guest.errors].join(' / '));
     await host.context.close(); await guest.context.close();
   }

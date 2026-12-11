@@ -48,7 +48,7 @@ jobs:
         run: |
           mkdir -p site/app
           cp -R prototype/docs/. site/
-          for f in index.html manifest.json sw.js privacy.html icons vendor; do
+          for f in index.html manifest.json sw.js privacy.html terms.html support.html icons vendor; do
             cp -R "current/$f" site/app/
           done
           touch site/.nojekyll

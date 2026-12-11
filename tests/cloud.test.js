@@ -294,7 +294,7 @@ function startFakeSupabase() {
   fake.offline = true;
   await page.fill('#onboarding-name', 'みなと');
   await page.click('#onboarding-grade-chips .chip[data-id="high1"]');
-  await page.click('#onboarding-submit');
+  await page.check('#onboarding-terms'); await page.click('#onboarding-submit');
   await page.waitForTimeout(800);
   check('電波がないと登録できず、そのまま待つ', (await toast(page)).includes('登録できませんでした') && (await active(page)) === 'onboarding-screen');
   fake.offline = false;
@@ -635,7 +635,7 @@ function startFakeSupabase() {
   const other = await openApp({}, { cloudPageSize: 2 }, `?v=${vpost.id}`); // 2件ずつ読む設定で、全部読めるか確かめる
   await other.page.fill('#onboarding-name', 'ゆい');
   await other.page.click('#onboarding-grade-chips .chip[data-id="high1"]');
-  await other.page.click('#onboarding-submit');
+  await other.page.check('#onboarding-terms'); await other.page.click('#onboarding-submit');
   const op = other.page;
   check('ほかの人にもみんなの投稿が届く', await waitFor(() => op.evaluate(() => VIDEOS.filter(v => v.cloud).length === 13))); // ふつうの投稿6（映像を読めない動画・学年いろいろを含む）＋まとめて投稿5＋軽くする途中で止まったときの2
   check('投稿は何回かに分けて、全部読む（上限で古い投稿が消えない）', await op.evaluate(n => VIDEOS.filter(v => v.cloud).length === n, fake.posts.length) && fake.postReads >= 4, `読んだ回数 ${fake.postReads}`);
@@ -863,7 +863,7 @@ function startFakeSupabase() {
   await page.waitForTimeout(400);
   check('サーバーのアカウントとデータも消える', fake.rpcCalls === 1 && !fake.users.has(uid) && !fake.profiles.has(uid) && logsOf().every(r => r.user_id !== uid));
   check('投稿とそのファイルも消える', !fake.posts.some(r => r.user_id === uid) && ![...fake.files.keys()].some(k => k.startsWith(uid + '/')));
-  check('最初の登録画面に戻る', (await active(page)) === 'onboarding-screen' && await page.evaluate(() => !Object.keys(localStorage).some(k => k.startsWith('zonenow_'))));
+  check('最初の登録画面に戻る', (await active(page)) === 'onboarding-screen' && await page.evaluate(() => !Object.keys(localStorage).some(k => k.startsWith('zonenow_') && k !== 'zonenow_terms_agreed')));
   check('エラーなし', !errors.length, errors.join(' / '));
   await context.close();
 
@@ -926,7 +926,7 @@ function startFakeSupabase() {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const p2 = await ctx.newPage();
   await p2.goto(APP_URL); await p2.waitForTimeout(300);
-  await p2.fill('#onboarding-name', 'ローカル'); await p2.click('#onboarding-grade-chips .chip[data-id="junior1"]'); await p2.click('#onboarding-submit');
+  await p2.fill('#onboarding-name', 'ローカル'); await p2.click('#onboarding-grade-chips .chip[data-id="junior1"]'); await p2.check('#onboarding-terms'); await p2.click('#onboarding-submit');
   await p2.waitForTimeout(300);
   check('サーバーなしでも登録して使える', (await active(p2)) === 'home-screen');
   check('Supabaseのライブラリは読み込まない', await p2.evaluate(() => !window.supabase));
@@ -964,7 +964,7 @@ function startFakeSupabase() {
     check('開いたら、アドレスから合言葉を消す（このページを共有しても広がらない）', !(await gp.evaluate(() => location.search.includes('invite'))));
     await gp.fill('#onboarding-name', 'まねかれ');
     await gp.click('#onboarding-grade-chips .chip[data-id="high2"]');
-    await gp.click('#onboarding-submit');
+    await gp.check('#onboarding-terms'); await gp.click('#onboarding-submit');
     const guestUid = () => [...fake.users.keys()].find(id => (fake.profiles.get(id) || {}).name === 'まねかれ');
     check('登録すると、招待した人とお互いにフォローになる', await waitFor(() => {
       const g = guestUid();
@@ -983,6 +983,13 @@ function startFakeSupabase() {
     // 自分の招待リンクを自分で開いても、何も起きない
     await hp.evaluate(code => { localStorage.setItem('zonenow_pending_invite', JSON.stringify(code)); return acceptPendingInvite(); }, inviteUrl.split('invite=')[1]);
     check('自分の招待リンクでは何も起きない', !fake.follows.some(f => f.follower_id === hostUid && f.followee_id === hostUid));
+    // ユーザーのページからブロックできる（フォローも外れる）
+    await gp.evaluate(id => openUserProfile({ id, name: 'さそう' }), hostUid); await gp.waitForTimeout(300);
+    check('ユーザーのページに「ブロック」', await gp.isVisible('#user-block'));
+    await gp.click('#user-block');
+    check('ブロックの前に確認する（解除できること・通報のことも伝える）', (await gp.textContent('#confirm-message')).includes('解除できます'));
+    await gp.click('#confirm-ok'); await gp.waitForTimeout(300);
+    check('ブロックすると、その人をブロックの一覧に入れ、フォローも外す', await gp.evaluate(id => JSON.parse(localStorage.getItem('zonenow_blocked_creators')).includes('さそう') && !isFollowing(id), hostUid) && (await toast(gp)).includes('ブロックしました'));
     check('エラーなし（友達招待）', !host.errors.length && !guest.errors.length, [...host.errors, ...guest.errors].join(' / '));
     await host.context.close(); await guest.context.close();
   }
@@ -998,7 +1005,7 @@ function startFakeSupabase() {
   await p3.addInitScript(() => { delete window.ZONENOW_CONFIG; window.claude = { use: async () => null }; });
   await p3.goto(APP_URL); await p3.waitForTimeout(300);
   check('アプリには本物のSupabaseが設定されている', await p3.evaluate(() => SUPABASE_URL_DEFAULT.endsWith('.supabase.co') && SUPABASE_ANON_KEY_DEFAULT.startsWith('sb_publishable_')));
-  await p3.fill('#onboarding-name', 'プレビュー'); await p3.click('#onboarding-grade-chips .chip[data-id="junior1"]'); await p3.click('#onboarding-submit');
+  await p3.fill('#onboarding-name', 'プレビュー'); await p3.click('#onboarding-grade-chips .chip[data-id="junior1"]'); await p3.check('#onboarding-terms'); await p3.click('#onboarding-submit');
   await p3.waitForTimeout(300);
   check('プレビューの中ではサーバーにつながず、そのまま使える', (await active(p3)) === 'home-screen' && realRequests.length === 0, realRequests.join(', '));
   check('アプリには本物のAIサーバーが設定されているが、プレビューの中では使わない', await p3.evaluate(() => AI_SERVER_URL_DEFAULT.endsWith('.workers.dev') && AI_SERVER_URL === ''));

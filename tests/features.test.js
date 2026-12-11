@@ -104,8 +104,14 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
   check('次の動画が再生される', await page.evaluate(() => !!currentSlide && currentSlide.classList.contains('is-active')));
   const creator = await page.evaluate(() => VIDEOS.find(v => v.id === currentSlide.dataset.id).creator);
   await page.evaluate(() => currentSlide.querySelector('[data-role="share"]').click());
+  check('シェアに「〇〇をブロック」がある', (await page.textContent('#share-hide-creator')) === `${creator}をブロック（動画とコメントを表示しない）`);
+  // ブロックする前に、その人のコメントが1件ある動画を用意しておく（ブロックしたらコメントも出なくなる）
+  await page.evaluate(creator => { localStorage.setItem('zonenow_comments', JSON.stringify({ [VIDEOS[0].id]: [{ id: 'bc1', author: creator, text: 'ブロックされる人のコメント', createdAt: Date.now() }, { id: 'bc2', author: 'ほかの人', text: 'ふつうのコメント', createdAt: Date.now() }] })); }, creator);
   await page.click('[data-hide="creator"]');
   await page.waitForTimeout(300);
+  check('ブロックしたと伝える', (await toast(page)).includes('ブロックしました'));
+  const commentsShown = await page.evaluate(() => { commentVideo = VIDEOS[0]; return commentsOfCurrent().map(c => c.text); });
+  check('ブロックした人のコメントは出ない（ほかの人のコメントは出る）', !commentsShown.includes('ブロックされる人のコメント') && commentsShown.includes('ふつうのコメント'), commentsShown.join(','));
   for (let i = 1; i <= 12; i++) { await page.evaluate(i => { const f = document.getElementById('feed'); f.scrollTop = i * f.clientHeight; }, i); await page.waitForTimeout(80); }
   const shownCreators = await page.$$eval('#feed .short-slide', (ss) => ss.map(s => VIDEOS.find(v => v.id === s.dataset.id).creator));
   check('ブロックしたクリエイターの動画が出ない', !shownCreators.includes(creator), creator);
@@ -116,10 +122,10 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
   await page.click('#profile-gear');
   await page.waitForTimeout(150);
   check('設定画面が開く', (await active(page)) === 'settings-screen');
-  check('ブロック中のクリエイターが並ぶ', (await page.textContent('#settings-blocked')).includes(creator));
+  check('ブロックしたユーザーが並ぶ', (await page.textContent('#settings-blocked')).includes(creator) && (await page.textContent(`[data-unblock="${creator}"]`)) === 'ブロック解除');
   check('興味なしの本数', (await page.textContent('#settings-hidden-count')).includes('1本'));
   await page.click(`[data-unblock="${creator}"]`);
-  check('ブロックを解除できる', (await toast(page)).includes('また表示') && !(await page.textContent('#settings-blocked')).includes(creator));
+  check('ブロックを解除できる', (await toast(page)).includes('ブロックを解除') && !(await page.textContent('#settings-blocked')).includes(creator));
   await page.click('#settings-hidden-reset');
   check('興味なしを戻せる', await page.evaluate(() => JSON.parse(localStorage.getItem('zonenow_hidden_videos')).length === 0));
   await page.screenshot({ path: OUT + 'features-settings.png' });
@@ -147,7 +153,7 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
   await page.click('#settings-delete-all');
   await Promise.all([page.waitForNavigation(), page.click('#confirm-ok')]);
   await page.waitForTimeout(400);
-  check('すべて削除すると最初の設定画面に戻る', (await active(page)) === 'onboarding-screen' && await page.evaluate(() => !Object.keys(localStorage).some(k => k.startsWith('zonenow_') && !k.startsWith('zonenow_mvp_'))));
+  check('すべて削除すると最初の設定画面に戻る', (await active(page)) === 'onboarding-screen' && await page.evaluate(() => !Object.keys(localStorage).some(k => k.startsWith('zonenow_') && !k.startsWith('zonenow_mvp_') && k !== 'zonenow_terms_agreed')));
   check('前のプロトタイプのデータは消さない', await page.evaluate(() => localStorage.getItem('zonenow_mvp_study_log') === '[{"min":30}]'));
   check('エラーなし（検索・連続記録・設定）', !c.errors.length, c.errors.join(' / '));
   await c.context.close();
@@ -249,7 +255,7 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
     await f.page.click('.screen.active [data-nav="profile"]'); await f.page.click('#profile-gear'); await f.page.waitForTimeout(200);
     check('設定にバージョン', (await f.page.textContent('#settings-version')).includes('バージョン 1.0.0（ウェブ）'));
     check('設定からプライバシーポリシーを開ける（公開ページ・別のタブ）', await f.page.$eval('#settings-screen .privacy-link', a => a.href === 'https://ryugo201001037-wq.github.io/zo-ne-NOW/app/privacy.html' && a.target === '_blank'));
-    check('登録画面にもプライバシーポリシーへの同意の案内', await f.page.$eval('#onboarding-policy', el => el.textContent.includes('同意') && el.querySelector('a').href.endsWith('/privacy.html')));
+    check('登録画面に、利用規約とプライバシーポリシーへの同意（公開ページへのリンク）', await f.page.$eval('#onboarding-terms-row', el => el.textContent.includes('同意する') && el.querySelector('.privacy-link').href.endsWith('/privacy.html') && el.querySelector('.terms-link').href.endsWith('/terms.html')));  // （テストの準備で、規約への同意は済ませてある：tests/helpers.js）
     const policy = await f.context.newPage();
     const policyErrors = [];
     policy.on('pageerror', e => policyErrors.push(e.message));
@@ -367,6 +373,31 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
     for (let k = 1; k <= 6; k++) await scrollTo(f2.page, k);
     check('もう記録がある人には出さない', !(await f2.page.$eval('#study-nudge', el => el.classList.contains('show'))));
     await f2.context.close();
+  }
+
+  // ========== 利用規約（前から使っている人には、開いたときに一度だけ同意を求める） ==========
+  state.section = '利用規約';
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await ctx.addInitScript(() => {
+      if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('zonenow_profile', JSON.stringify({ name: 'まえから', grade: 'high1', createdAt: 1 })); }
+      window.open = url => { window.__opened = url; return null; };
+    });
+    const tp = await ctx.newPage();
+    const errs = [];
+    tp.on('pageerror', e => errs.push(e.message));
+    await tp.goto(APP_URL + '?termsTest=1'); await tp.waitForTimeout(1500);
+    check('規約に同意していない人には、開いたときに同意を求める', await tp.$eval('#confirm-dialog', el => el.classList.contains('show')) && (await tp.textContent('#confirm-message')).includes('利用規約') && (await tp.textContent('#confirm-ok')) === '同意する');
+    await tp.click('#confirm-cancel'); await tp.waitForTimeout(150);
+    check('「規約を読む」で規約のページを開く（同意はまだ）', (await tp.evaluate(() => window.__opened || '')).endsWith('terms.html') && !(await tp.evaluate(() => termsAgreed())));
+    await tp.goto(APP_URL + '?termsTest=1'); await tp.waitForTimeout(1500);
+    check('次に開いたとき、もう一度聞く', await tp.$eval('#confirm-dialog', el => el.classList.contains('show')));
+    await tp.click('#confirm-ok'); await tp.waitForTimeout(150);
+    await tp.goto(APP_URL + '?termsTest=1'); await tp.waitForTimeout(1500);
+    check('同意したら、もう聞かない', await tp.evaluate(() => termsAgreed()) && !(await tp.$eval('#confirm-dialog', el => el.classList.contains('show'))));
+    check('設定から利用規約を読める・問い合わせ先がある', (await tp.getAttribute('#settings-screen .terms-link', 'href')).endsWith('terms.html') && (await tp.textContent('#settings-screen')).includes('zonenow2026@gmail.com'));
+    check('エラーなし（利用規約）', !errs.length, errs.join(' / '));
+    await ctx.close();
   }
 
   // ========== 止め忘れで長く動いたタイマー ==========

@@ -34,7 +34,11 @@ function startServer() {
 // テストのページは、本物のSupabase・本物のAIサーバーにつながない
 // （つなぐと、テストのたびに本番にアカウントができたり、さくらの無料枠を使ったりしてしまう）
 // サーバーを使うテストは、ページ側で window.ZONENOW_CONFIG を上書きする
-const NO_CLOUD = () => { window.ZONENOW_CONFIG = Object.assign({ supabaseUrl: '', supabaseAnonKey: '', aiServerUrl: '' }, window.ZONENOW_CONFIG); };
+const NO_CLOUD = () => {
+  window.ZONENOW_CONFIG = Object.assign({ supabaseUrl: '', supabaseAnonKey: '', aiServerUrl: '' }, window.ZONENOW_CONFIG);
+  // テストでは、利用規約にはもう同意した状態から始める（同意のテストは、アドレスに ?termsTest を付けて開く）
+  try { if (!location.search.includes('termsTest')) localStorage.setItem('zonenow_terms_agreed', '1'); } catch (e) {}
+};
 
 // CHROMIUM_PATH を指定すると、そのブラウザで動かす（Playwright付属のものが無い環境向け）
 async function launchBrowser(extraArgs = []) {

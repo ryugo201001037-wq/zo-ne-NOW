@@ -1080,6 +1080,10 @@
   .settings-row > span{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .settings-text{ font-family:var(--font-ui); font-size:12.5px; color:rgba(255,255,255,.6); line-height:1.75; margin:0; }
   .policy-note{ font-family:var(--font-ui); font-size:12px; color:rgba(255,255,255,.6); line-height:1.7; margin:12px 0 0; text-align:center; }
+  .terms-agree{ display:flex; align-items:center; gap:10px; min-height:44px; margin:4px 0 10px; font-family:var(--font-ui); font-size:13.5px; color:rgba(255,255,255,.85); cursor:pointer; }
+  .terms-agree input{ width:22px; height:22px; flex-shrink:0; accent-color:var(--cta-to); }
+  .terms-agree a{ color:#8FB4FF; }
+  .terms-agree[hidden]{ display:none; }
   .policy-note a, .settings-link{ color:#8FB4FF; }
   .settings-link{ font-family:var(--font-ui); font-size:14px; }
   .settings-text b{ color:#fff; }
@@ -1311,8 +1315,12 @@
         <input type="text" class="post-input other-input" id="onboarding-grade-chips-other" placeholder="具体的に入力（例：浪人生、大学生）" maxlength="20" />
       </div>
 
+      <label class="terms-agree" id="onboarding-terms-row">
+        <input type="checkbox" id="onboarding-terms" />
+        <span><a class="terms-link" target="_blank" rel="noopener">利用規約</a>と<a class="privacy-link" target="_blank" rel="noopener">プライバシーポリシー</a>に同意する</span>
+      </label>
       <button class="post-submit" id="onboarding-submit">はじめる</button>
-      <p class="policy-note" id="onboarding-policy">「はじめる」を押すと、<a class="privacy-link" target="_blank" rel="noopener">プライバシーポリシー</a>に同意したことになります。未成年の方は、保護者の方と一緒に読んでください。</p>
+      <p class="policy-note" id="onboarding-policy">人を傷つける投稿・ほかの人の作品の無断投稿は禁止です。未成年の方は、保護者の方と一緒に読んでください。</p>
     </div>
   </section>
 
@@ -1664,6 +1672,8 @@
         <div class="record-section-title">プライバシー</div>
         <p class="settings-text">集める情報・投稿の見え方・データの削除について書いています。</p>
         <p style="margin:8px 0 0"><a class="settings-link privacy-link" target="_blank" rel="noopener">プライバシーポリシーを読む</a></p>
+        <p style="margin:8px 0 0"><a class="settings-link terms-link" target="_blank" rel="noopener">利用規約を読む</a></p>
+        <p class="settings-text" style="margin-top:8px">お問い合わせ・通報の相談：<a class="settings-link" href="mailto:zonenow2026@gmail.com">zonenow2026@gmail.com</a></p>
       </div>
 
       <div class="settings-section" id="settings-cover-section">
@@ -2407,6 +2417,11 @@ const IS_NATIVE_APP = !!(window.Capacitor && typeof window.Capacitor.isNativePla
 // iPhoneアプリの中では自分のURLが capacitor://localhost になって共有に使えないので、こちらを使う
 const APP_WEB_URL = 'https://ryugo201001037-wq.github.io/zo-ne-NOW/app/';
 const PRIVACY_URL = APP_WEB_URL + 'privacy.html';
+const TERMS_URL = APP_WEB_URL + 'terms.html';
+// 利用規約に同意した版（規約を大きく変えたら数字を上げ、もう一度同意してもらう）
+const TERMS_VERSION = 1;
+const TERMS_KEY = 'zonenow_terms_agreed';
+function termsAgreed(){ return Number(loadJSON(TERMS_KEY, 0)) >= TERMS_VERSION; }
 function appWebBaseUrl(){ return IS_NATIVE_APP ? APP_WEB_URL : location.href.split(/[?#]/)[0]; }
 
 // 軽い振動で「押せた」ことを伝える（iPhoneアプリの中だけ。ウェブでは何もしない）
@@ -6951,6 +6966,7 @@ function openProfileEditor(){
   document.getElementById('onboarding-lead').textContent = 'アカウント名と学年を変更できます。';
   document.getElementById('onboarding-submit').textContent = '保存する';
   document.getElementById('onboarding-back').style.display = 'flex';
+  document.getElementById('onboarding-terms-row').hidden = true; // 名前の変更では、同意はもう済んでいる
   showScreen('onboarding');
 }
 
@@ -6964,6 +6980,8 @@ document.getElementById('onboarding-submit').addEventListener('click', async ()=
   if(name.length > PROFILE_NAME_MAX){ showToast(`アカウント名は${PROFILE_NAME_MAX}文字以内にしてください`); return; }
   const gradeError = onboardingGrade.error('学年');
   if(gradeError){ showToast(gradeError); return; }
+  if(!profileEditMode && !document.getElementById('onboarding-terms').checked){ showToast('利用規約とプライバシーポリシーを読んで、「同意する」にチェックしてね'); return; }
+  if(!profileEditMode) saveJSON(TERMS_KEY, TERMS_VERSION);
 
   // 初めての登録：サーバーにアカウントを作る（名前だけ登録）。作れなければ先に進まない
   const submitBtn = document.getElementById('onboarding-submit');
@@ -7008,6 +7026,19 @@ document.getElementById('onboarding-submit').addEventListener('click', async ()=
     loadCloudPosts();
   }
 });
+
+// ---- 利用規約（規約ができる前から使っている人には、開いたときに一度だけ同意を求める） ----
+async function askTermsAgreement(){
+  if(termsAgreed() || document.getElementById('confirm-dialog').classList.contains('show')) return true;
+  const ok = await confirmDialog('利用規約を作りました。人を傷つける投稿や、ほかの人の作品の無断投稿は禁止です。利用規約とプライバシーポリシーに同意して、使い続けますか？', '同意する', '規約を読む');
+  if(ok){
+    saveJSON(TERMS_KEY, TERMS_VERSION);
+    usageEvent('利用規約に同意');
+    return true;
+  }
+  window.open(TERMS_URL, '_blank', 'noopener'); // 読んでもらい、次に開いたときにもう一度聞く
+  return false;
+}
 
 // ---- はじめての人への使い方（1回だけ） ----
 const INTRO_KEY = 'zonenow_intro_shown';
@@ -7411,6 +7442,7 @@ document.getElementById('settings-make-covers').addEventListener('click', ()=> b
 if(!cloudEnabled()) document.getElementById('settings-cover-section').style.display = 'none';
 // プライバシーポリシーは公開ページに置く（iPhoneアプリでは Safari で開く）
 document.querySelectorAll('.privacy-link').forEach(a=>{ a.href = PRIVACY_URL; });
+document.querySelectorAll('.terms-link').forEach(a=>{ a.href = TERMS_URL; });
 
 // ご意見・不具合：サーバーに送る（電波がないときは、つながったときに送る）
 document.getElementById('feedback-send').addEventListener('click', ()=>{
@@ -7745,6 +7777,7 @@ document.getElementById('feed-streak').addEventListener('click', ()=>{ usageEven
 // 開いたとき：タイマーが動いたままなら「おかえり」、そうでなければ勉強リマインドを一度だけすすめる
 setTimeout(async ()=>{
   if(!loadProfile()) return;
+  if(!termsAgreed()){ await askTermsAgreement(); return; }
   if(!(await askToFinishTimer())) maybeSuggestReminder();
 }, 1200);
 

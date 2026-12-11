@@ -6711,12 +6711,29 @@ function renderAiMessages(){
 }
 function renderAiScreen(){ renderAiStatus(); renderAiMessages(); }
 
+// ---- 外部のAIに送る前の同意（はじめて送るときに1回だけ聞く） ----
+// 質問の文章や写真は、さくらインターネットのAI（外部のサービス）に送られる。送る前に説明して同意をもらう
+const AI_CONSENT_KEY = 'zonenow_ai_consent';
+function aiConsented(){ return !!loadJSON(AI_CONSENT_KEY, false); }
+async function askAiConsent(){
+  if(aiConsented()) return true;
+  const ok = await confirmDialog('AIコーチに質問すると、入力した文章や問題の写真が、答えを作るためにさくらインターネットのAI（外部のサービス）に送られます。保存やAIの学習には使われません。顔・本名・学校名など、あなたが分かる情報は送らないでね。同意して質問しますか？', '同意して質問する', 'やめる');
+  usageEvent(ok ? 'AIへの送信に同意' : 'AIへの送信に同意しなかった');
+  if(ok) saveJSON(AI_CONSENT_KEY, true);
+  return ok;
+}
+
 // ---- 送信 ----
 async function sendToAiCoach(text, photo = null){
   text = text.trim();
   if(aiController || (!text && !photo)) return;
   if(photo && !text) text = 'この問題がわからない。解説して';
   const intent = photo ? 'chat' : detectIntent(text);
+  // 外部のAIに送るとき（計画・振り返り・AIが使えないときの案内は、アプリの中だけで作るので送らない）
+  if(intent !== 'plan' && intent !== 'review' && aiState === 'on' && aiBackend === 'server' && !(await askAiConsent())){
+    showToast('同意しないと、AIには質問できません（計画と振り返りは使えます）');
+    return false;
+  }
   usageEvent(photo ? 'AIコーチに写真で質問' : intent === 'plan' ? 'AIコーチで計画' : intent === 'review' ? 'AIコーチで振り返り' : 'AIコーチに質問');
   aiHistory.push(photo ? { role:'user', text, image: photo.thumb } : { role:'user', text });
 
@@ -6914,7 +6931,10 @@ function submitAiInput(){
   if(!text.trim() && !photo) return;
   aiInput.value = '';
   setAiAttachment(null);
-  sendToAiCoach(text, photo);
+  sendToAiCoach(text, photo).then(sent=>{
+    // 送らなかったとき（AIへの送信に同意しなかった）は、入力と写真を元に戻す
+    if(sent === false){ aiInput.value = text; setAiAttachment(photo); }
+  });
 }
 document.getElementById('ai-send').addEventListener('click', ()=>{
   if(aiController){ aiController.abort(); return; } // 回答中は「停止」ボタン

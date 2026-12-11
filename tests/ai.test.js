@@ -218,7 +218,15 @@ async function startAiServer() {
     check('写真ボタンが出る', !(await page.$eval('#ai-photo', b => b.hidden)));
     await page.fill('#ai-input', 'x+2=5を解いて');
     await page.click('#ai-send');
+    // はじめて外部のAIに送るときは、送る先と注意を説明して同意をもらう
+    await page.waitForTimeout(150);
+    check('はじめて送る前に、外部のAIに送ることの同意を求める', await page.$eval('#confirm-dialog', el => el.classList.contains('show')) && (await page.textContent('#confirm-message')).includes('さくらインターネット') && ai.requests.length === 0);
+    await page.click('#confirm-cancel'); await page.waitForTimeout(150);
+    check('同意しなければ送らず、入力は元に戻す', ai.requests.length === 0 && (await page.inputValue('#ai-input')) === 'x+2=5を解いて' && (await page.textContent('#toast')).includes('同意しないと'));
+    await page.click('#ai-send'); await page.waitForTimeout(150);
+    await page.click('#confirm-ok');
     await page.waitForFunction(() => !document.querySelector('.ai-msg.coach:last-child .ai-bubble.thinking') && document.getElementById('ai-send').textContent === '送信');
+    check('同意したら送る（2回目からは聞かない）', ai.requests.length === 1 && await page.evaluate(() => aiConsented()));
     check('サーバーの解説が表示される', (await lastCoach()) === 'ポイント：移項する。答え：x=3', await lastCoach());
     const req = ai.requests[0];
     check('学年と学習記録を送る', req.body.gradeLabel === '中学2年' && req.body.studySummary.includes('直近7日間：1時間55分'), JSON.stringify(req.body).slice(0, 200));

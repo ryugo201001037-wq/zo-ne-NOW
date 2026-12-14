@@ -45,7 +45,7 @@ async function open(browser, native, { reminderAsked = true } = {}) {
   const p = app.page;
   check('アプリの中だと分かる', await p.evaluate(() => IS_NATIVE_APP === true));
   check('Service Workerは使わない', await p.evaluate(async () => !(await navigator.serviceWorker.getRegistration())));
-  check('「ホーム画面に追加」の案内は出さない', !(await p.$eval('#install-banner', el => el.classList.contains('show'))));
+  check('アプリの中では、App Storeやホーム画面に追加の案内は出さない', !(await p.$eval('#install-banner', el => el.classList.contains('show'))));
   await p.click('.screen.active [data-nav="profile"]'); await p.click('#profile-gear'); await p.waitForTimeout(200);
   check('設定の「ホーム画面に追加する方法」も出さない', !(await p.isVisible('#settings-install-section')));
   check('バージョンに「iPhoneアプリ」', (await p.textContent('#settings-version')).includes('（iPhoneアプリ）'));
@@ -165,7 +165,7 @@ async function open(browser, native, { reminderAsked = true } = {}) {
   await web.page.waitForTimeout(1200);
   check('ウェブでは勉強リマインドをすすめない', !(await web.page.$eval('#confirm-dialog', el => el.classList.contains('show'))));
   for (let k = 1; k <= 3; k++) { await web.page.evaluate(k => { const s = document.querySelectorAll('#feed .short-slide')[k]; document.getElementById('feed').scrollTo({ top: s.offsetTop }); }, k); await web.page.waitForTimeout(250); }
-  check('iPhoneのSafariでは（動画を何本か見たら）「ホーム画面に追加」を案内する', await web.page.$eval('#install-banner', el => el.classList.contains('show')));
+  check('iPhoneのWeb版では（動画を何本か見たら）App Storeのアプリ版を案内する', await web.page.$eval('#install-banner', el => el.classList.contains('show')));
   check('共有リンクは今のページのURL', await web.page.evaluate(() => shareUrlOf(VIDEOS[0]).startsWith(location.origin) && shareUrlOf(VIDEOS[0]).includes('?v=')));
   check('エラーなし', !web.errors.length, web.errors.join(' / '));
   await web.context.close();

@@ -8,6 +8,7 @@
 <!-- ▼ PWA(ホーム画面追加)のための設定 -->
 <link rel="manifest" href="manifest.json" />
 <meta name="theme-color" content="#10131A" />
+<meta name="apple-itunes-app" content="app-id=6830168140" />
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -1664,8 +1665,8 @@
       </div>
 
       <div class="settings-section" id="settings-install-section">
-        <div class="record-section-title">ホーム画面に追加する方法</div>
-        <p class="settings-text"><b>iPhone（Safari）</b>：画面下の共有ボタン（□に↑）→「ホーム画面に追加」<br><b>Android（Chrome）</b>：右上の︙ →「ホーム画面に追加」または「アプリをインストール」<br>追加すると、アプリのようにワンタップで開けます。</p>
+        <div class="record-section-title">アプリ版・ホーム画面に追加する方法</div>
+        <p class="settings-text"><b>iPhone</b>：App Storeでアプリ版を入手できます（通知や勉強リマインドも使えます）。<a class="settings-link app-store-link" target="_blank" rel="noopener">App Storeで見る</a><br><b>iPhone（Safari）</b>：画面下の共有ボタン（□に↑）→「ホーム画面に追加」<br><b>Android（Chrome）</b>：右上の︙ →「ホーム画面に追加」または「アプリをインストール」<br>追加すると、アプリのようにワンタップで開けます。</p>
       </div>
 
       <div class="settings-section">
@@ -7811,6 +7812,12 @@ window.addEventListener('beforeinstallprompt', (e)=>{
 });
 document.getElementById('install-btn').addEventListener('click', async ()=>{
   document.getElementById('install-banner').classList.remove('show');
+  if(iosInstallHint){ // iPhone：App Storeのアプリ版のページを開く
+    saveJSON(IOS_HINT_KEY, true);
+    usageEvent('App Storeの案内→入手');
+    window.open(APP_STORE_URL, '_blank', 'noopener');
+    return;
+  }
   if(deferredPrompt){
     deferredPrompt.prompt();
     await deferredPrompt.userChoice;
@@ -7819,18 +7826,20 @@ document.getElementById('install-btn').addEventListener('click', async ()=>{
 });
 document.getElementById('install-close').addEventListener('click', ()=>{
   document.getElementById('install-banner').classList.remove('show');
-  if(iosInstallHint){ saveJSON(IOS_HINT_KEY, true); usageEvent('ホーム画面に追加の案内を閉じた'); } // 一度閉じたらもう出さない（方法は設定画面にある）
+  if(iosInstallHint){ saveJSON(IOS_HINT_KEY, true); usageEvent('App Storeの案内を閉じた'); } // 一度閉じたらもう出さない（設定画面にもリンクがある）
 });
 
-// iPhoneは「追加」ボタンを出せない（ブラウザが対応していない）ので、やり方を案内する
-const IOS_HINT_KEY = 'zonenow_ios_hint_closed';
+// iPhoneのWeb版を使っている人には、App Storeのアプリ版を案内する（ホーム画面に追加した人にも）
+// 前の「ホーム画面に追加」の案内を閉じた人にも、一度は出す（キーを分けている）
+const APP_STORE_URL = 'https://apps.apple.com/jp/app/id6830168140';
+const IOS_HINT_KEY = 'zonenow_appstore_hint_closed';
 var iosInstallHint = (()=>{ // var：起動の途中（この行より前）に呼ばれても、まだ「出さない」扱いになるように
   const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   let inFrame = true;
   try{ inFrame = window.self !== window.top; }catch(e){}
-  return !IS_NATIVE_APP && isIos && !standalone && !inFrame && !loadJSON(IOS_HINT_KEY, false);
+  return !IS_NATIVE_APP && isIos && !inFrame && !loadJSON(IOS_HINT_KEY, false);
 })();
+document.querySelectorAll('.app-store-link').forEach(a=>{ a.href = APP_STORE_URL; });
 // 開いてすぐ（初めての設定の前）だと、まだ使うか決めていないので閉じられやすい。
 // 登録して動画を何本か見て、気に入りはじめたころに出す
 const IOS_HINT_AFTER_VIDEOS = 3;
@@ -7838,11 +7847,13 @@ function maybeShowIosInstallHint(){
   if(!iosInstallHint || !loadProfile() || viewedCount < IOS_HINT_AFTER_VIDEOS) return;
   const banner = document.getElementById('install-banner');
   if(banner.classList.contains('show')) return;
-  banner.querySelector('.ib-title').textContent = 'ホーム画面に追加しよう';
-  banner.querySelector('.ib-sub').textContent = '下の共有ボタン（□に↑）→「ホーム画面に追加」。アプリのように1タップで開けます';
-  document.getElementById('install-btn').style.display = 'none';
+  banner.querySelector('.ib-title').textContent = 'アプリ版が出ました';
+  banner.querySelector('.ib-sub').textContent = 'App Storeで「ゾーンNOW」。勉強リマインドの通知も使えます';
+  const btn = document.getElementById('install-btn');
+  btn.textContent = '入手';
+  btn.style.display = '';
   banner.classList.add('show');
-  usageEvent('ホーム画面に追加の案内を表示');
+  usageEvent('App Storeの案内を表示');
 }
 
 // ---- 端末に保存したデータを守る ----

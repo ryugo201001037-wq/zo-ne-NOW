@@ -9,6 +9,7 @@
     "check:live": "NODE_USE_ENV_PROXY=1 node --no-warnings tests/live.check.js",
     "build:web": "node scripts/build-web.js",
     "ios:sync": "npm run build:web && npx cap sync ios",
+    "android:sync": "npm run build:web && npx cap sync android",
     "ios:assets": "node scripts/make-ios-assets.js"
   },
   "devDependencies": {
@@ -17,6 +18,8 @@
     "playwright": "1.56.1"
   },
   "dependencies": {
+    "@capacitor/android": "8.5.2",
+    "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.5.2",
     "@capacitor/haptics": "8.0.2",
     "@capacitor/ios": "8.5.2",

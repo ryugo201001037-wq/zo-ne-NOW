@@ -8,6 +8,7 @@
 <!-- ▼ PWA(ホーム画面追加)のための設定 -->
 <link rel="manifest" href="manifest.json" />
 <meta name="theme-color" content="#10131A" />
+<meta name="apple-itunes-app" content="app-id=6830168140" />
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -1664,8 +1665,8 @@
       </div>
 
       <div class="settings-section" id="settings-install-section">
-        <div class="record-section-title">ホーム画面に追加する方法</div>
-        <p class="settings-text"><b>iPhone（Safari）</b>：画面下の共有ボタン（□に↑）→「ホーム画面に追加」<br><b>Android（Chrome）</b>：右上の︙ →「ホーム画面に追加」または「アプリをインストール」<br>追加すると、アプリのようにワンタップで開けます。</p>
+        <div class="record-section-title">アプリ版・ホーム画面に追加する方法</div>
+        <p class="settings-text"><b>iPhone</b>：App Storeでアプリ版を入手できます（通知や勉強リマインドも使えます）。<a class="settings-link app-store-link" target="_blank" rel="noopener">App Storeで見る</a><br><b>iPhone（Safari）</b>：画面下の共有ボタン（□に↑）→「ホーム画面に追加」<br><b>Android（Chrome）</b>：右上の︙ →「ホーム画面に追加」または「アプリをインストール」<br>追加すると、アプリのようにワンタップで開けます。</p>
       </div>
 
       <div class="settings-section">
@@ -2412,6 +2413,9 @@ const APP_VERSION = '1.0.0';
 // ---- どこで動いているか（ウェブ／iPhoneアプリ） ----
 // iPhoneアプリ（Capacitor）の中では window.Capacitor がある。ウェブ用の仕組み（Service Worker・ホーム画面に追加）は使わない
 const IS_NATIVE_APP = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+// どの端末のアプリか：'ios'（iPhoneアプリ）／'android'（Androidアプリ）／'web'
+const NATIVE_PLATFORM = IS_NATIVE_APP && typeof window.Capacitor.getPlatform === 'function' ? window.Capacitor.getPlatform() : 'web';
+const APP_KIND_LABEL = NATIVE_PLATFORM === 'android' ? 'Androidアプリ' : NATIVE_PLATFORM === 'ios' ? 'iPhoneアプリ' : 'ウェブ';
 // アプリを公開しているウェブページのURL（GitHub Pages の /app/。共有リンクに使う）
 // サイトのいちばん上（/zo-ne-NOW/）は前のプロトタイプなので、この版は /app/ に置く（.github/workflows/pages.yml）
 // iPhoneアプリの中では自分のURLが capacitor://localhost になって共有に使えないので、こちらを使う
@@ -2638,7 +2642,7 @@ function flushUsage(endLabel){
     videos_watched: Math.min(usageSession.videos, 100000),
     study_seconds: Math.min(usageSession.studySeconds, 86400),
     app_version: APP_VERSION,
-    platform: IS_NATIVE_APP ? 'ios' : 'web',
+    platform: NATIVE_PLATFORM,
   };
   usageSession = null;
   try{ localStorage.removeItem(USAGE_KEY); }catch(e){}
@@ -6395,7 +6399,7 @@ async function publishCloudPost(post, compressor, onProgress = showUploadProgres
 function uploadErrorMessage(err){
   if(err && err.code === 'stalled') return `動画を軽くする途中で止まってしまいました（${MAX_UPLOAD_MB}MBより大きいため、そのままでは送れません）。ほかのアプリを閉じてから、もう一度「投稿する」を押してね`;
   if(err && err.code === 'left') return '画面を離れたので、投稿を中止しました。もう一度「投稿する」を押してね';
-  if(err && err.code === 'cannot_decode') return `この端末では、この動画の映像を読めないので軽くできませんでした（${MAX_UPLOAD_MB}MBより大きいため、そのままでも送れません）。iPhoneから投稿するか、短くしてもう一度選んでね`;
+  if(err && err.code === 'cannot_decode') return `この端末では、この動画の映像を読めないので軽くできませんでした（${MAX_UPLOAD_MB}MBより大きいため、そのままでも送れません）。別の端末から投稿するか、短くしてもう一度選んでね`;
   if(err && err.code === 'too_big') return `動画が大きすぎて送れません（${MAX_UPLOAD_MB}MBまで）。短くするか、画質を下げてもう一度選んでね`;
   if(err && err.status === 413) return `ファイルが大きすぎて送れませんでした（${MAX_UPLOAD_MB}MBまで）`;
   if(!navigator.onLine || (err && err.status === 0)) return 'アップロードできませんでした。電波の状態を確かめて、もう一度押してね';
@@ -7457,7 +7461,7 @@ document.getElementById('profile-avatar-input').addEventListener('change', async
 });
 
 // ---- 設定画面 ----
-document.getElementById('settings-version').textContent = `ゾーンNOW バージョン ${APP_VERSION}（${IS_NATIVE_APP ? 'iPhoneアプリ' : 'ウェブ'}）`;
+document.getElementById('settings-version').textContent = `ゾーンNOW バージョン ${APP_VERSION}（${APP_KIND_LABEL}）`;
 document.getElementById('settings-make-covers').addEventListener('click', ()=> backfillMyCovers(true));
 if(!cloudEnabled()) document.getElementById('settings-cover-section').style.display = 'none';
 // プライバシーポリシーは公開ページに置く（iPhoneアプリでは Safari で開く）
@@ -7470,7 +7474,7 @@ document.getElementById('feedback-send').addEventListener('click', ()=>{
   const message = input.value.trim();
   if(!message){ showToast('送る内容を入力してください'); return; }
   if(!cloudEnabled()){ showToast('この画面からは送れません（アプリから送れます）'); return; }
-  queueSync({ type:'feedback', message: message.slice(0, 1000), version: APP_VERSION, platform: IS_NATIVE_APP ? 'ios' : 'web' });
+  queueSync({ type:'feedback', message: message.slice(0, 1000), version: APP_VERSION, platform: NATIVE_PLATFORM });
   input.value = '';
   input.blur();
   tapFeedback();
@@ -7560,7 +7564,9 @@ async function applyReminder({ silent = false } = {}){
     if(perm.display !== 'granted'){
       saveJSON(REMINDER_KEY, { on:false, plan:{} });
       renderReminder();
-      if(!silent) showToast('通知が許可されていません。iPhoneの「設定」→「ゾーンNOW」→「通知」からオンにしてね');
+      if(!silent) showToast(NATIVE_PLATFORM === 'android'
+        ? '通知が許可されていません。スマホの「設定」→「アプリ」→「ゾーンNOW」→「通知」からオンにしてね'
+        : '通知が許可されていません。iPhoneの「設定」→「ゾーンNOW」→「通知」からオンにしてね');
       return;
     }
     const plan = planReminderTimes(r.plan);
@@ -7811,6 +7817,12 @@ window.addEventListener('beforeinstallprompt', (e)=>{
 });
 document.getElementById('install-btn').addEventListener('click', async ()=>{
   document.getElementById('install-banner').classList.remove('show');
+  if(iosInstallHint){ // iPhone：App Storeのアプリ版のページを開く
+    saveJSON(IOS_HINT_KEY, true);
+    usageEvent('App Storeの案内→入手');
+    window.open(APP_STORE_URL, '_blank', 'noopener');
+    return;
+  }
   if(deferredPrompt){
     deferredPrompt.prompt();
     await deferredPrompt.userChoice;
@@ -7819,18 +7831,20 @@ document.getElementById('install-btn').addEventListener('click', async ()=>{
 });
 document.getElementById('install-close').addEventListener('click', ()=>{
   document.getElementById('install-banner').classList.remove('show');
-  if(iosInstallHint){ saveJSON(IOS_HINT_KEY, true); usageEvent('ホーム画面に追加の案内を閉じた'); } // 一度閉じたらもう出さない（方法は設定画面にある）
+  if(iosInstallHint){ saveJSON(IOS_HINT_KEY, true); usageEvent('App Storeの案内を閉じた'); } // 一度閉じたらもう出さない（設定画面にもリンクがある）
 });
 
-// iPhoneは「追加」ボタンを出せない（ブラウザが対応していない）ので、やり方を案内する
-const IOS_HINT_KEY = 'zonenow_ios_hint_closed';
+// iPhoneのWeb版を使っている人には、App Storeのアプリ版を案内する（ホーム画面に追加した人にも）
+// 前の「ホーム画面に追加」の案内を閉じた人にも、一度は出す（キーを分けている）
+const APP_STORE_URL = 'https://apps.apple.com/jp/app/id6830168140';
+const IOS_HINT_KEY = 'zonenow_appstore_hint_closed';
 var iosInstallHint = (()=>{ // var：起動の途中（この行より前）に呼ばれても、まだ「出さない」扱いになるように
   const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   let inFrame = true;
   try{ inFrame = window.self !== window.top; }catch(e){}
-  return !IS_NATIVE_APP && isIos && !standalone && !inFrame && !loadJSON(IOS_HINT_KEY, false);
+  return !IS_NATIVE_APP && isIos && !inFrame && !loadJSON(IOS_HINT_KEY, false);
 })();
+document.querySelectorAll('.app-store-link').forEach(a=>{ a.href = APP_STORE_URL; });
 // 開いてすぐ（初めての設定の前）だと、まだ使うか決めていないので閉じられやすい。
 // 登録して動画を何本か見て、気に入りはじめたころに出す
 const IOS_HINT_AFTER_VIDEOS = 3;
@@ -7838,11 +7852,40 @@ function maybeShowIosInstallHint(){
   if(!iosInstallHint || !loadProfile() || viewedCount < IOS_HINT_AFTER_VIDEOS) return;
   const banner = document.getElementById('install-banner');
   if(banner.classList.contains('show')) return;
-  banner.querySelector('.ib-title').textContent = 'ホーム画面に追加しよう';
-  banner.querySelector('.ib-sub').textContent = '下の共有ボタン（□に↑）→「ホーム画面に追加」。アプリのように1タップで開けます';
-  document.getElementById('install-btn').style.display = 'none';
+  banner.querySelector('.ib-title').textContent = 'アプリ版が出ました';
+  banner.querySelector('.ib-sub').textContent = 'App Storeで「ゾーンNOW」。勉強リマインドの通知も使えます';
+  const btn = document.getElementById('install-btn');
+  btn.textContent = '入手';
+  btn.style.display = '';
   banner.classList.add('show');
-  usageEvent('ホーム画面に追加の案内を表示');
+  usageEvent('App Storeの案内を表示');
+}
+
+// ---- Androidの「戻る」ボタン（画面下の ◁ やスワイプ） ----
+// 何もしないとアプリが閉じてしまうので、開いているもの → 前の画面 → ホーム の順に戻る。ホームでは、アプリを裏に回す
+function handleAndroidBack(){
+  const click = id=>{ const el = document.getElementById(id); if(el){ el.click(); return true; } return false; };
+  if(document.getElementById('confirm-dialog').classList.contains('show')){ closeConfirm(false); return 'dialog'; }
+  const sheet = document.querySelector('.sheet-overlay.show');
+  if(sheet){ const close = sheet.querySelector('.sheet-close'); if(close) close.click(); else sheet.classList.remove('show'); return 'sheet'; }
+  if(document.getElementById('intro-overlay').classList.contains('show')){ click('intro-start'); return 'intro'; }
+  if(isStudyNudgeOpen()){ click('nudge-continue'); return 'nudge'; }
+  const name = activeScreenName();
+  if(name === 'home'){
+    if(feedList){ closePostList(); return 'list'; }
+    return 'exit';
+  }
+  if(name === 'onboarding' && !loadProfile()) return 'exit'; // 登録の前は、戻る先がない
+  const back = screens[name].querySelector('.back-btn');
+  if(back && back.offsetParent !== null){ back.click(); return 'back'; }
+  showScreen('home');
+  return 'home';
+}
+const capApp = IS_NATIVE_APP && window.Capacitor.Plugins ? window.Capacitor.Plugins.App : null;
+if(NATIVE_PLATFORM === 'android' && capApp && capApp.addListener){
+  capApp.addListener('backButton', ()=>{
+    if(handleAndroidBack() === 'exit' && capApp.minimizeApp) capApp.minimizeApp();
+  });
 }
 
 // ---- 端末に保存したデータを守る ----

@@ -5,12 +5,12 @@ const { check, state, report } = createChecker();
 
 const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
 
-async function open(browser, native, { reminderAsked = true } = {}) {
+async function open(browser, native, { reminderAsked = true, platform = 'ios' } = {}) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, userAgent: IPHONE_UA });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.addInitScript(({ native, reminderAsked }) => {
+  await page.addInitScript(({ native, reminderAsked, platform }) => {
     window.confirm = () => false;
     if (native) {
       window.__haptics = [];
@@ -23,14 +23,17 @@ async function open(browser, native, { reminderAsked = true } = {}) {
         cancel: async () => { window.__ln.cancelled++; window.__ln.scheduled = []; },
         addListener: (name, fn) => { window.__ln.listeners[name] = fn; },
       };
-      window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: { Haptics: { impact: async o => { window.__haptics.push(o.style); } }, LocalNotifications } };
+      // Android の「戻る」ボタン（App プラグイン）：登録された処理と、アプリを裏に回した回数を記録する
+      window.__app = { listeners: {}, minimized: 0 };
+      const App = { addListener: (name, fn) => { window.__app.listeners[name] = fn; }, minimizeApp: async () => { window.__app.minimized++; } };
+      window.Capacitor = { isNativePlatform: () => true, getPlatform: () => platform, Plugins: { Haptics: { impact: async o => { window.__haptics.push(o.style); } }, LocalNotifications, App } };
       // iPhone の音の種類の設定（Audio Session API）があるふり
       Object.defineProperty(navigator, 'audioSession', { configurable: true, value: { type: 'auto' } });
     }
     localStorage.setItem('zonenow_profile', JSON.stringify({ name: 'テスト', grade: 'junior2', createdAt: 1 }));
     // 勉強リマインドのおすすめ（開いたときに一度だけ出る）は、別のところで確かめる
     if (reminderAsked && !sessionStorage.getItem('reminderSeeded')) { sessionStorage.setItem('reminderSeeded', '1'); localStorage.setItem('zonenow_reminder_asked', 'true'); }
-  }, { native, reminderAsked });
+  }, { native, reminderAsked, platform });
   await page.goto(APP_URL);
   await page.waitForTimeout(700);
   return { context, page, errors };
@@ -45,7 +48,7 @@ async function open(browser, native, { reminderAsked = true } = {}) {
   const p = app.page;
   check('アプリの中だと分かる', await p.evaluate(() => IS_NATIVE_APP === true));
   check('Service Workerは使わない', await p.evaluate(async () => !(await navigator.serviceWorker.getRegistration())));
-  check('「ホーム画面に追加」の案内は出さない', !(await p.$eval('#install-banner', el => el.classList.contains('show'))));
+  check('アプリの中では、App Storeやホーム画面に追加の案内は出さない', !(await p.$eval('#install-banner', el => el.classList.contains('show'))));
   await p.click('.screen.active [data-nav="profile"]'); await p.click('#profile-gear'); await p.waitForTimeout(200);
   check('設定の「ホーム画面に追加する方法」も出さない', !(await p.isVisible('#settings-install-section')));
   check('バージョンに「iPhoneアプリ」', (await p.textContent('#settings-version')).includes('（iPhoneアプリ）'));
@@ -136,6 +139,7 @@ async function open(browser, native, { reminderAsked = true } = {}) {
   check('25分で始めると、25分後に「25分たったよ」の通知を予約する', !!notice && notice.minutes === 25 && notice.body.includes('25分たったよ'), JSON.stringify(notice));
   check('通知が許可されていなければ、予約しない（許可も聞かない）', (await targetNotice(false)) === null);
   check('AIの回答は選んでコピーできる', await p.evaluate(() => { const b = document.createElement('div'); b.className = 'ai-bubble'; document.body.appendChild(b); const v = getComputedStyle(b).userSelect || getComputedStyle(b).webkitUserSelect; b.remove(); return v === 'text'; }));
+  check('iPhoneでは「戻る」ボタンの処理をつけない（iPhoneにはない）', await p.evaluate(() => !window.__app.listeners.backButton));
   check('エラーなし', !app.errors.length, app.errors.join(' / '));
   await app.context.close();
 
@@ -158,6 +162,36 @@ async function open(browser, native, { reminderAsked = true } = {}) {
     await s2.context.close();
   }
 
+  state.section = 'Androidアプリの中';
+  {
+    const a = await open(browser, true, { platform: 'android' });
+    const ap = a.page;
+    const back = async () => { await ap.evaluate(() => window.__app.listeners.backButton()); await ap.waitForTimeout(250); };
+    const screen = () => ap.$eval('.screen.active', el => el.id);
+    check('バージョンに「Androidアプリ」', (await ap.textContent('#settings-version')).includes('（Androidアプリ）'));
+    check('「戻る」ボタンの処理をつける', await ap.evaluate(() => typeof window.__app.listeners.backButton === 'function'));
+    await ap.evaluate(() => showScreen('settings')); await ap.waitForTimeout(200);
+    await back();
+    check('設定で「戻る」→ 画面の←と同じく、プロフィールに戻る', await screen() === 'profile-screen', await screen());
+    await back();
+    check('プロフィールで「戻る」→ ホームに戻る', await screen() === 'home-screen', await screen());
+    await ap.evaluate(() => openComments(VIDEOS[0])); await ap.waitForTimeout(300);
+    const sheetOpen = await ap.$eval('#comment-sheet', el => el.classList.contains('show'));
+    await back();
+    check('コメント欄を開いているときは「戻る」で閉じる（アプリは閉じない）', sheetOpen && !(await ap.$eval('#comment-sheet', el => el.classList.contains('show'))) && await ap.evaluate(() => window.__app.minimized === 0));
+    await ap.evaluate(() => { confirmDialog('テスト', 'はい', 'いいえ').then(r => { window.__confirmResult = r; }); }); await ap.waitForTimeout(200);
+    await back();
+    check('確認のダイアログは「戻る」で「いいえ」と同じく閉じる', await ap.evaluate(() => window.__confirmResult === false && !document.getElementById('confirm-dialog').classList.contains('show')));
+    await back();
+    check('ホームで「戻る」→ アプリを裏に回す（終わらせない）', await screen() === 'home-screen' && await ap.evaluate(() => window.__app.minimized === 1));
+    await ap.evaluate(() => { window.__ln.permission = 'denied'; window.__ln.asked = 1; }); 
+    await ap.evaluate(() => showScreen('settings')); await ap.waitForTimeout(200);
+    await ap.click('#reminder-toggle'); await ap.waitForTimeout(300);
+    check('通知が許可されていないときは、Androidの設定の場所を伝える', (await ap.textContent('#toast')).includes('「アプリ」→「ゾーンNOW」'), await ap.textContent('#toast'));
+    check('エラーなし', !a.errors.length, a.errors.join(' / '));
+    await a.context.close();
+  }
+
   state.section = 'ウェブ（今まで通り）';
   const web = await open(browser, false, { reminderAsked: false });
   check('ウェブではアプリの中ではない', await web.page.evaluate(() => IS_NATIVE_APP === false));
@@ -165,7 +199,7 @@ async function open(browser, native, { reminderAsked = true } = {}) {
   await web.page.waitForTimeout(1200);
   check('ウェブでは勉強リマインドをすすめない', !(await web.page.$eval('#confirm-dialog', el => el.classList.contains('show'))));
   for (let k = 1; k <= 3; k++) { await web.page.evaluate(k => { const s = document.querySelectorAll('#feed .short-slide')[k]; document.getElementById('feed').scrollTo({ top: s.offsetTop }); }, k); await web.page.waitForTimeout(250); }
-  check('iPhoneのSafariでは（動画を何本か見たら）「ホーム画面に追加」を案内する', await web.page.$eval('#install-banner', el => el.classList.contains('show')));
+  check('iPhoneのWeb版では（動画を何本か見たら）App Storeのアプリ版を案内する', await web.page.$eval('#install-banner', el => el.classList.contains('show')));
   check('共有リンクは今のページのURL', await web.page.evaluate(() => shareUrlOf(VIDEOS[0]).startsWith(location.origin) && shareUrlOf(VIDEOS[0]).includes('?v=')));
   check('エラーなし', !web.errors.length, web.errors.join(' / '));
   await web.context.close();

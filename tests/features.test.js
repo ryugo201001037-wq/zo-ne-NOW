@@ -253,7 +253,7 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
     await f.page.waitForTimeout(200);
     check('電波が戻ると帯が消える', !(await f.page.isVisible('#offline-banner')));
     await f.page.click('.screen.active [data-nav="profile"]'); await f.page.click('#profile-gear'); await f.page.waitForTimeout(200);
-    check('設定にバージョン', (await f.page.textContent('#settings-version')).includes('バージョン 1.0.0（ウェブ）'));
+    check('設定にバージョン', (await f.page.textContent('#settings-version')).includes('バージョン 1.0.1（ウェブ）'));
     check('設定からプライバシーポリシーを開ける（公開ページ・別のタブ）', await f.page.$eval('#settings-screen .privacy-link', a => a.href === 'https://ryugo201001037-wq.github.io/zo-ne-NOW/app/privacy.html' && a.target === '_blank'));
     check('登録画面に、利用規約とプライバシーポリシーへの同意（公開ページへのリンク）', await f.page.$eval('#onboarding-terms-row', el => el.textContent.includes('同意する') && el.querySelector('.privacy-link').href.endsWith('/privacy.html') && el.querySelector('.terms-link').href.endsWith('/terms.html')));  // （テストの準備で、規約への同意は済ませてある：tests/helpers.js）
     const policy = await f.context.newPage();

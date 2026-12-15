@@ -1,0 +1,101 @@
+# Androidアプリを作る（Google Play 用）
+# GitHub の「Actions」→ この名前 →「Run workflow」で動かす（Androidまわりを変えたプルリクエストでも動く）
+#
+# いつも作るもの：
+#   app-debug.apk … 手元のAndroidスマホに入れて試す用（署名はテスト用の鍵。Google Play には出せない）
+# 署名用の Secrets があるときだけ作るもの：
+#   app-release.aab … Google Play Console にアップロードする本番用
+#
+# 必要な Secrets（リポジトリの Settings → Secrets and variables → Actions）
+#   ANDROID_KEYSTORE_BASE64   … アップロード鍵（.jks）を base64 にした文字列
+#   ANDROID_KEYSTORE_PASSWORD … 鍵ストアのパスワード
+#   ANDROID_KEY_ALIAS         … 鍵の名前（エイリアス）
+#   ANDROID_KEY_PASSWORD      … 鍵のパスワード
+name: Androidアプリを作る
+
+on:
+  workflow_dispatch:
+  # プルリクエストでAndroidまわりを変えたときも、ちゃんと作れるか確かめる
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/android-build.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: パッケージを入れる
+        run: npm ci
+      - name: アプリのファイルをAndroidプロジェクトに入れる
+        run: npm run android:sync
+
+      # バージョンは index.html の APP_VERSION、versionCode はこのワークフローの実行回数（毎回増えるので重ならない）
+      - name: バージョンを決める
+        run: |
+          version=$(sed -n "s/^const APP_VERSION = '\([0-9.]*\)';.*/\1/p" index.html)
+          [ -n "$version" ] || { echo "::error::index.html に APP_VERSION が見つかりません"; exit 1; }
+          echo "ZONENOW_VERSION_NAME=$version" >> "$GITHUB_ENV"
+          echo "ZONENOW_VERSION_CODE=${{ github.run_number }}" >> "$GITHUB_ENV"
+          echo "バージョン $version（versionCode ${{ github.run_number }}）"
+
+      - name: 試す用のAPKを作る
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: 試す用のAPKを保存する
+        uses: actions/upload-artifact@v4
+        with:
+          name: zonenow-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+
+      - name: 署名用の鍵をファイルに書き出す（このジョブの中だけで使う）
+        id: keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "署名用の Secrets がないので、Google Play 用（.aab）は作りません"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Google Play 用のAABを作る
+        if: steps.keystore.outputs.ready == 'true'
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon bundleRelease
+
+      - name: Google Play 用のAABを保存する
+        if: steps.keystore.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: zonenow-release-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30
+
+      - name: 鍵ファイルを消す
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"

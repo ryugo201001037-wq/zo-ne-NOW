@@ -36,6 +36,7 @@ button{font:inherit;font-weight:700;font-size:15px;min-height:44px;padding:0 16p
 .copy{background:transparent;color:var(--ink);border:1px solid var(--line)}
 button:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
 button:disabled{opacity:.5}
+.save2{border-color:var(--blue)}
 .msg{font-size:13px;color:var(--yel);min-height:1.2em;margin-top:6px}
 .card.wide{grid-template-columns:minmax(0,1fr)}
 @media(max-width:520px){.card{grid-template-columns:minmax(0,1fr);gap:12px}.card video{width:62%;margin:0 auto}.steps{grid-template-columns:minmax(0,1fr)}h1{font-size:30px}}
@@ -50,6 +51,17 @@ button:disabled{opacity:.5}
   <li><b>2</b>TikTok・Instagramで「＋」から、保存した動画を選ぶ</li>
   <li><b>3</b>「投稿文をコピー」を押して貼り付け、投稿か予約</li>
 </ol>
+<section class="card wide all" id="allbox">
+  <div>
+    <h3>まとめて保存</h3>
+    <div class="btns">
+      <button class="save" data-zip="images" hidden>画像13枚をまとめて保存</button>
+      <button class="copy save2" data-zip="all" hidden>動画もふくめて全部保存（17MB）</button>
+    </div>
+    <div class="msg" id="mall"></div>
+    <p class="note" style="margin:8px 0 0">1つのzipファイルで保存されます。iPhoneは「ファイル」アプリでzipをタップすると開けます。開いたフォルダで右上の「…」→「選択」→ 全部選んで共有 →「画像を保存」で写真に入ります。</p>
+  </div>
+</section>
 <div id="list"></div>
 <p class="note">プロフィールのリンク欄に App Store のURLを入れておくと、投稿文の「プロフのリンクから」が生きます。友達などに宣伝を頼むときは「#PR」を付けてもらってください。</p>
 </main>
@@ -97,7 +109,7 @@ document.getElementById('list').innerHTML = posts.map((p, i) => {
       <h3>${p.title}</h3>
       <pre>${esc(p.text)}</pre>
       <div class="btns">
-        <button class="save" data-i="${i}" hidden>${p.images ? '画像' + p.images.length + '枚を保存' : '動画を保存'}</button>
+        <button class="save" data-i="${i}" hidden>${p.images ? '画像' + p.images.length + '枚をまとめて保存' : '動画を保存'}</button>
         <button class="copy" data-i="${i}">投稿文をコピー</button>
       </div>
       <div class="msg" id="m${i}"></div>
@@ -110,6 +122,14 @@ const msg = (i, t) => { document.getElementById('m' + i).textContent = t; };
 document.addEventListener('click', async e => {
   const b = e.target.closest('button');
   if (!b) return;
+  if (b.dataset.zip) {
+    if (!dl) return;
+    const imgs = posts.filter(p => p.images).flatMap(p => p.images);
+    const list = b.dataset.zip === 'images'
+      ? imgs : imgs.concat(posts.filter(p => p.video).map(p => p.video));
+    await saveZip(b, 'all', b.dataset.zip === 'images' ? 'zonenow-images.zip' : 'zonenow-all.zip', list);
+    return;
+  }
   const i = +b.dataset.i, p = posts[i];
   if (b.classList.contains('copy')) {
     try { await navigator.clipboard.writeText(p.text); msg(i, 'コピーしました。投稿画面に貼り付けてください'); }
@@ -117,13 +137,47 @@ document.addEventListener('click', async e => {
     return;
   }
   if (!dl) return;
-  const files = p.video ? [p.video] : p.images;
+  if (p.video) await saveFiles(b, i, [p.video]);
+  else await saveZip(b, i, 'zonenow-' + p.images[0].split('/').slice(0, -1).join('-') + '.zip', p.images);
+});
+
+function loadZipLib() {
+  if (window.JSZip) return Promise.resolve();
+  return new Promise((ok, ng) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+    s.onload = ok; s.onerror = ng; document.head.appendChild(s);
+  });
+}
+
+async function saveZip(b, i, zipName, files) {
+  b.disabled = true;
+  try {
+    await loadZipLib();
+    const zip = new JSZip();
+    for (let k = 0; k < files.length; k++) {
+      msg(i, `まとめています… ${k + 1}/${files.length}`);
+      zip.file(files[k].replace(/\//g, '-'), await (await fetch(files[k])).blob());
+    }
+    const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+    msg(i, '保存の確認を出しています…');
+    await dl.save({ filename: zipName, data: blob });
+    msg(i, '保存しました（zip）');
+  } catch (err) {
+    msg(i, err && err.code === 'declined' ? '保存をやめました'
+      : err && err.code === 'host_unavailable' ? 'このアプリでは保存できません。ブラウザかパソコンで開いてください'
+      : err && err.code === 'rate_limited' ? '少し待ってから、もう一度押してください'
+      : 'まとめて保存できませんでした。1つずつ保存してください');
+  } finally { b.disabled = false; }
+}
+
+async function saveFiles(b, i, files) {
   b.disabled = true;
   try {
     for (let k = 0; k < files.length; k++) {
       msg(i, files.length > 1 ? `準備中… ${k + 1}/${files.length}` : '準備中…');
       const blob = await (await fetch(files[k])).blob();
-      const name = 'zonenow-' + files[k].replace(/\//g, '-');
+      const name = files[k].startsWith('zonenow') ? files[k] : 'zonenow-' + files[k].replace(/\//g, '-');
       await dl.save({ filename: name, data: blob });
     }
     msg(i, '保存しました');
@@ -133,12 +187,12 @@ document.addEventListener('click', async e => {
       : err && err.code === 'rate_limited' ? '少し待ってから、もう一度押してください'
       : '保存できませんでした。動画を長押しして保存してください');
   } finally { b.disabled = false; }
-});
+}
 
 let dl = null;
 (async () => {
   try { dl = await window.claude?.use?.('downloads'); } catch { dl = null; }
-  if (dl) document.querySelectorAll('.save').forEach(b => b.hidden = false);
+  if (dl) document.querySelectorAll('.save,.save2').forEach(b => b.hidden = false);
 })();
 }
 </script>

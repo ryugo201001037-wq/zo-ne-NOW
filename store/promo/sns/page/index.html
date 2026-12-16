@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ゾーンNOW 投稿キット</title>
+<meta name="claude:search" content="TikTokとInstagramに投稿するための動画と画像、投稿文をまとめたページ。投稿する日の順に並んだカードから、動画や画像を保存し、投稿文をボタンひとつでコピーできる。暗い背景に青と黄色の、スマホで使うための縦長のリスト。SNS投稿キット、投稿スケジュール。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0e0f17;--card:#171926;--line:#2a2c3a;--ink:#f2f3f8;--sub:#a3a7bd;--blue:#6e8bff;--yel:#ffd84d}
+:root[data-theme=light]{color-scheme:light;--bg:#f3f4fa;--card:#fff;--line:#dcdfeb;--ink:#14151f;--sub:#5b5f75;--blue:#3d5cf0;--yel:#b88a00}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+main{max-width:720px;margin:0 auto;padding:28px 16px 80px}
+h1{font-size:34px;line-height:1.15;margin:0 0 10px;font-weight:900}
+h1 b{color:var(--blue)}
+.lead{color:var(--sub);margin:0 0 20px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 32px;padding:0;list-style:none}
+.steps li{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:14px;line-height:1.45}
+.steps b{display:block;color:var(--yel);font-size:22px;font-weight:900}
+h2{font-size:24px;margin:36px 0 4px;font-weight:900}
+.note{color:var(--sub);font-size:14px;margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:0 0 14px;display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px}
+.day{display:inline-block;background:var(--yel);color:#14151f;font-weight:900;border-radius:8px;padding:0 10px;font-size:14px}
+.kind{color:var(--sub);font-size:13px;margin-left:6px}
+h3{font-size:18px;margin:6px 0 8px;line-height:1.35}
+video,.shots img{width:100%;border-radius:12px;background:#000;display:block}
+video{aspect-ratio:9/16}
+.shots{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;grid-column:1/-1}
+.shots img{flex:0 0 46%;scroll-snap-align:start;aspect-ratio:4/5;object-fit:cover}
+pre{white-space:pre-wrap;font:14px/1.6 inherit;font-family:inherit;background:var(--bg);border-radius:10px;padding:10px 12px;margin:0 0 10px;color:var(--ink)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-weight:700;font-size:15px;min-height:44px;padding:0 16px;border-radius:999px;border:0;cursor:pointer}
+.save{background:var(--blue);color:#fff}
+.copy{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+button:disabled{opacity:.5}
+.msg{font-size:13px;color:var(--yel);min-height:1.2em;margin-top:6px}
+.card.wide{grid-template-columns:minmax(0,1fr)}
+@media(max-width:520px){.card{grid-template-columns:minmax(0,1fr);gap:12px}.card video{width:62%;margin:0 auto}.steps{grid-template-columns:minmax(0,1fr)}h1{font-size:30px}}
+</style>
+</head>
+<body>
+<main>
+<h1>ゾーンNOW<br><b>投稿キット</b></h1>
+<p class="lead">投稿する日の順に並んでいます。上から1つずつ進めてください。</p>
+<ol class="steps">
+  <li><b>1</b>「保存」を押して、動画や画像をスマホに保存</li>
+  <li><b>2</b>TikTok・Instagramで「＋」から、保存した動画を選ぶ</li>
+  <li><b>3</b>「投稿文をコピー」を押して貼り付け、投稿か予約</li>
+</ol>
+<div id="list"></div>
+<p class="note">プロフィールのリンク欄に App Store のURLを入れておくと、投稿文の「プロフのリンクから」が生きます。友達などに宣伝を頼むときは「#PR」を付けてもらってください。</p>
+</main>
+<script>
+{
+const W1 = '1週目（1日おき）', W2 = '2週目（毎日）';
+const posts = [
+  {w:W1, day:'月', kind:'あるある', title:'テスト前の中高生あるある', video:'video-aruaru.mp4',
+   text:'全部やってた人はコメントに「全部」って書いて\n#中高生あるある #テスト前 #勉強垢さんと繋がりたい #あるある #勉強'},
+  {w:W1, day:'水', kind:'POV', title:'5分だけのつもりが23:47', video:'video-pov.mp4',
+   text:'5分だけのつもりが毎回これ😇\nだから流れてくる動画を勉強にしてみた\n保存して、テスト前日の自分に見せて\n#勉強垢 #テスト勉強 #中学生 #高校生 #勉強法'},
+  {w:W1, day:'金', kind:'カルーセル（Instagram）', title:'やめなくていい勉強の始め方', images:[1,2,3,4,5,6].map(i=>'carousel/'+i+'.png'),
+   text:'スマホやめられない人へ📱\nやめなくていいから、入口だけ変えよう\n\n01 やめるより「入口」を変える\n02 目標は「5分だけ」\n03 ごほうびを先に決める\n04 わからないで止まらない\n\nあとで見返せるように保存しておいてね🔖\n#勉強法 #勉強垢 #スマホ依存 #定期テスト #勉強記録'},
+  {w:W1, day:'日', kind:'アプリ紹介', title:'見るだけで勉強スイッチON', video:'promo-video-lofibeat.mp4',
+   text:'SNSを見る時間を、勉強を始める時間に。\n「ゾーンNOW」で検索👀（プロフのリンクからも行けます）\n#勉強アプリ #勉強タイマー #勉強垢 #中学生 #高校生'},
+  {w:W2, day:'月', kind:'あるある', title:'勉強垢あるある', video:'week2/4-benkyoaka-aruaru.mp4',
+   text:'勉強垢やってる人、何個当てはまった？👀\n数字だけコメントして\n#勉強垢 #勉強垢さんと繋がりたい #あるある #勉強記録 #中高生'},
+  {w:W2, day:'火', kind:'機能', title:'5分勉強するとガチャ1回', video:'week2/1-gacha.mp4',
+   text:'5分勉強するごとにガチャ1回。図鑑うめたくて勉強してる\n★6出た人いる？\n#勉強ガチャ #勉強アプリ #勉強垢 #テスト勉強 #中学生'},
+  {w:W2, day:'水', kind:'カルーセル（Instagram）', title:'定期テスト2週間前にやること', images:[1,2,3,4,5,6,7].map(i=>'week2/carousel-test/'+i+'.png'),
+   text:'定期テスト2週間前にやること5つ📝\n01 範囲を全部書き出す\n02 1日の時間を先に決める\n03 最初は「5分だけ」\n04 わからない問題をためない\n05 やった時間を記録する\n\nテスト前に見返せるように保存しといてね🔖\n#定期テスト #テスト勉強 #勉強法 #勉強垢 #高校生'},
+  {w:W2, day:'木', kind:'POV', title:'おすすめが勉強動画だけの世界', video:'week2/5-pov-osusume.mp4',
+   text:'こういうおすすめなら、ずっと見てていい\n#POV #勉強垢 #勉強動画 #中学生 #高校生'},
+  {w:W2, day:'金', kind:'文字だけ', title:'「やる気が出たらやる」が来ない理由', video:'week2/3-yaruki.mp4',
+   text:'やる気が出るのを待ってたら、テスト終わってた人へ。\nまず5分だけ座ってみて\n#勉強モチベ #やる気 #勉強垢 #受験生'},
+  {w:W2, day:'土', kind:'機能', title:'写真を送るだけでAIが解説', video:'week2/2-ai-coach.mp4',
+   text:'わからない問題、写真送るだけで考え方から教えてくれる\n「似た問題を出して」で練習もできる\n#勉強法 #数学 #高校数学 #勉強アプリ #勉強垢'},
+  {w:W2, day:'日', kind:'ストーリー（夜21〜23時に）', title:'連続記録が切れそうで寝られない', video:'week2/6-streak.mp4',
+   text:'23:52に気づいて焦るやつ\n連続記録、今何日目？🔥\n#勉強記録 #毎日勉強 #勉強垢 #連続記録'},
+];
+
+const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let lastW = '';
+document.getElementById('list').innerHTML = posts.map((p, i) => {
+  const head = p.w !== lastW ? `<h2>${p.w}</h2>${p.w === W1 ? '<p class="note">素材がそろっている4本。2週目に同じ内容の動画があるので、1日おきで十分です。</p>' : ''}` : '';
+  lastW = p.w;
+  const media = p.video
+    ? `<video src="${p.video}#t=0.5" controls playsinline preload="metadata"></video>`
+    : '';
+  const shots = p.images ? `<div class="shots">${p.images.map(s => `<img src="${s}" alt="" loading="lazy">`).join('')}</div>` : '';
+  return `${head}<section class="card${p.images ? ' wide' : ''}">
+    ${media}
+    <div>
+      <span class="day">${p.day}</span><span class="kind">${p.kind}</span>
+      <h3>${p.title}</h3>
+      <pre>${esc(p.text)}</pre>
+      <div class="btns">
+        <button class="save" data-i="${i}" hidden>${p.images ? '画像' + p.images.length + '枚を保存' : '動画を保存'}</button>
+        <button class="copy" data-i="${i}">投稿文をコピー</button>
+      </div>
+      <div class="msg" id="m${i}"></div>
+    </div>${shots}
+  </section>`;
+}).join('');
+
+const msg = (i, t) => { document.getElementById('m' + i).textContent = t; };
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const i = +b.dataset.i, p = posts[i];
+  if (b.classList.contains('copy')) {
+    try { await navigator.clipboard.writeText(p.text); msg(i, 'コピーしました。投稿画面に貼り付けてください'); }
+    catch { msg(i, 'コピーできませんでした。上の文を長押しして選んでください'); }
+    return;
+  }
+  if (!dl) return;
+  const files = p.video ? [p.video] : p.images;
+  b.disabled = true;
+  try {
+    for (let k = 0; k < files.length; k++) {
+      msg(i, files.length > 1 ? `準備中… ${k + 1}/${files.length}` : '準備中…');
+      const blob = await (await fetch(files[k])).blob();
+      const name = 'zonenow-' + files[k].replace(/\//g, '-');
+      await dl.save({ filename: name, data: blob });
+    }
+    msg(i, '保存しました');
+  } catch (err) {
+    msg(i, err && err.code === 'declined' ? '保存をやめました'
+      : err && err.code === 'host_unavailable' ? 'このアプリでは保存できません。ブラウザかパソコンで開いてください'
+      : err && err.code === 'rate_limited' ? '少し待ってから、もう一度押してください'
+      : '保存できませんでした。動画を長押しして保存してください');
+  } finally { b.disabled = false; }
+});
+
+let dl = null;
+(async () => {
+  try { dl = await window.claude?.use?.('downloads'); } catch { dl = null; }
+  if (dl) document.querySelectorAll('.save').forEach(b => b.hidden = false);
+})();
+}
+</script>
+</body>
+</html>

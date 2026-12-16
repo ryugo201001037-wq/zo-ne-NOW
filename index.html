@@ -3508,11 +3508,47 @@ function applySlideAudio(slide){
 }
 
 // スライドを再生状態にする（フィードとプレビューで共通）
+// ---- 動画の出だしの速さを測る（利用ログに10本ごとにまとめて残す。どこが遅いかを知って直すため） ----
+const VIDEO_PERF_BATCH = 10;
+const videoPerf = { times:[], gaveUp:0, stalls:0 };
+const videoStartWatch = new WeakMap();
+function recordVideoStart(ms){
+  if(ms === null) videoPerf.gaveUp++; else videoPerf.times.push(ms);
+  const n = videoPerf.times.length + videoPerf.gaveUp;
+  if(n < VIDEO_PERF_BATCH) return;
+  const t = [...videoPerf.times].sort((a, b)=> a - b);
+  const median = t.length ? (t[Math.floor(t.length / 2)] / 1000).toFixed(1) : '-';
+  const slow = t.filter(x=> x >= 1000).length;
+  usageEvent(`動画の出だし ${n}本：ふつう${median}秒・1秒以上${slow}本・始まる前にスワイプ${videoPerf.gaveUp}本・途中で止まった${videoPerf.stalls}回`);
+  videoPerf.times = []; videoPerf.gaveUp = 0; videoPerf.stalls = 0;
+}
+function watchVideoStart(slide, video){
+  const t0 = performance.now();
+  let started = false;
+  const onPlaying = ()=>{ if(started) return; started = true; recordVideoStart(performance.now() - t0); };
+  const onWaiting = ()=>{ if(started && slide.classList.contains('is-active')) videoPerf.stalls++; };
+  video.addEventListener('playing', onPlaying);
+  video.addEventListener('waiting', onWaiting);
+  videoStartWatch.set(slide, ()=>{
+    video.removeEventListener('playing', onPlaying);
+    video.removeEventListener('waiting', onWaiting);
+    // 始まる前にスワイプした：1秒以上待っていたときだけ「待ちきれなかった」に数える（すぐ飛ばした動画は数えない）
+    if(!started && performance.now() - t0 >= 1000) recordVideoStart(null);
+  });
+}
+function endVideoStartWatch(slide){
+  const end = videoStartWatch.get(slide);
+  if(!end) return;
+  videoStartWatch.delete(slide);
+  end();
+}
+
 function activateSlide(slide){
   slide.classList.add('is-active');
   slide.classList.remove('is-paused');
   const video = slide.querySelector('video');
   const meter = slide.querySelector('.zone-meter-fill');
+  if(video && feedEl.contains(slide) && video.paused){ endVideoStartWatch(slide); watchVideoStart(slide, video); }
   // Zoneメーターが満タン=最後まで見た。視聴記録に残す（プレビューは記録しない）
   const onComplete = ()=>{ if(currentSlide === slide) recordWatch(slide.dataset.id); };
   if(video){
@@ -3540,6 +3576,7 @@ function activateSlide(slide){
 function deactivateSlide(slide){
   if(!slide) return;
   slide.classList.remove('is-active', 'is-paused', 'is-loading', 'is-seeking');
+  endVideoStartWatch(slide);
   meterStates.delete(slide);
   const video = slide.querySelector('video');
   const meter = slide.querySelector('.zone-meter-fill');
@@ -6133,6 +6170,88 @@ function compressVideo(prep, onProgress){
 }
 
 // 動画ファイルに映像が入っているか（音だけでないか）。この端末で映像を読み込めれば true
+// ---- 動画を「すぐ再生できる並び」にする（ffmpeg の faststart と同じ。画質は変わらない） ----
+// iPhoneで撮った .mov などは、動画の目次（moov）がファイルの最後にあり、再生の前に最後まで取りに行く分だけ出だしが遅れる。
+// 目次を先頭に移し、目次の中の「映像がファイルのどこにあるか」の数字を、移した分だけずらす。
+// 直す必要がない・読めない形式のときは null を返す（そのときは元のファイルのまま送る）
+const MP4_CONTAINERS = new Set(['moov', 'trak', 'mdia', 'minf', 'stbl']);
+function mp4Boxes(view, start, end){
+  const boxes = [];
+  for(let o = start; o + 8 <= end; ){
+    let size = view.getUint32(o);
+    const type = String.fromCharCode(view.getUint8(o + 4), view.getUint8(o + 5), view.getUint8(o + 6), view.getUint8(o + 7));
+    let header = 8;
+    if(size === 1){
+      if(o + 16 > end) return null;
+      size = Number(view.getBigUint64(o + 8));
+      header = 16;
+    } else if(size === 0){
+      size = end - o;
+    }
+    if(size < header || o + size > end) return null;
+    boxes.push({ type, start:o, size, header });
+    o += size;
+  }
+  return boxes;
+}
+function fastStartMp4(buffer){
+  const view = new DataView(buffer);
+  const top = mp4Boxes(view, 0, buffer.byteLength);
+  if(!top) return null;
+  const moov = top.find(b=> b.type === 'moov');
+  const firstMdat = top.findIndex(b=> b.type === 'mdat');
+  if(!moov || firstMdat < 0 || top.indexOf(moov) < firstMdat) return null; // もう先頭にある（またはMP4ではない）
+  if(top.some(b=> b.type === 'moof')) return null; // 細切れのMP4は対象外
+  const insertAt = top[firstMdat].start;
+  const shift = moov.size;
+  const moovBytes = new Uint8Array(buffer.slice(moov.start, moov.start + moov.size));
+  const mv = new DataView(moovBytes.buffer);
+  // 目次の中の「映像の位置」（stco / co64）を、目次を前に移した分だけ後ろにずらす
+  const moved = off=> off >= insertAt && off < moov.start ? off + shift : off;
+  const walk = (start, end)=>{
+    const boxes = mp4Boxes(mv, start, end);
+    if(!boxes) throw new Error('bad box');
+    for(const b of boxes){
+      if(MP4_CONTAINERS.has(b.type)) walk(b.start + b.header, b.start + b.size);
+      else if(b.type === 'stco' || b.type === 'co64'){
+        const wide = b.type === 'co64';
+        const count = mv.getUint32(b.start + b.header + 4);
+        let o = b.start + b.header + 8;
+        if(o + count * (wide ? 8 : 4) > b.start + b.size) throw new Error('bad table');
+        for(let i = 0; i < count; i++, o += wide ? 8 : 4){
+          if(wide) mv.setBigUint64(o, BigInt(moved(Number(mv.getBigUint64(o)))));
+          else {
+            const next = moved(mv.getUint32(o));
+            if(next > 0xffffffff) throw new Error('too big');
+            mv.setUint32(o, next);
+          }
+        }
+      }
+    }
+  };
+  walk(moov.header, moov.size);
+  // 並び：mdat より前の箱 → 目次 → 残り（目次は抜く）
+  const parts = [];
+  for(const b of top){
+    if(b === moov) continue;
+    if(b === top[firstMdat]) parts.push(moovBytes);
+    parts.push(new Uint8Array(buffer, b.start, b.size));
+  }
+  const out = new Uint8Array(buffer.byteLength);
+  let o = 0;
+  for(const part of parts){ out.set(part, o); o += part.length; }
+  return out.buffer;
+}
+async function fastStartVideo(blob){
+  if(!/^video\/(mp4|quicktime)$/.test(blob.type)) return blob;
+  try{
+    const out = fastStartMp4(await blob.arrayBuffer());
+    return out ? new Blob([out], { type:blob.type }) : blob;
+  }catch(e){
+    return blob; // 直せなくても投稿はできる（出だしが少し遅いだけ）
+  }
+}
+
 function hasPicture(blob){
   return new Promise(resolve=>{
     const video = document.createElement('video');
@@ -6354,6 +6473,7 @@ async function publishCloudPost(post, compressor, onProgress = showUploadProgres
       blobs = [small && (small.size < file.size || file.size > MAX_UPLOAD_MB * MB) ? small : file];
     }
     if(blobs[0].size > MAX_UPLOAD_MB * MB) throw Object.assign(new Error('too big'), { code:'too_big' });
+    blobs[0] = await fastStartVideo(blobs[0]);
   } else {
     onProgress('写真を準備しています…', 0);
     blobs = [];

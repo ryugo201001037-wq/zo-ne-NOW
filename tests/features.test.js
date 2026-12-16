@@ -439,6 +439,33 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
     await t.context.close();
   }
 
+  // ========== 動画の出だしを速くする ==========
+  state.section = '動画の出だし';
+  {
+    const v = await openApp(browser, { name: 'ハヤ' });
+    const r = await v.page.evaluate(async () => {
+      const buf = await (await fetch('/tests/assets/moov-at-end.mp4')).arrayBuffer();
+      const order = b => mp4Boxes(new DataView(b), 0, b.byteLength).map(x => x.type).filter(t => t === 'moov' || t === 'mdat').join(',');
+      const out = fastStartMp4(buf.slice(0));
+      const blob = await fastStartVideo(new Blob([buf], { type: 'video/mp4' }));
+      const photo = new Blob([buf], { type: 'image/jpeg' });
+      return { before: order(buf), after: out && order(out), same: out && out.byteLength === buf.byteLength, again: out && fastStartMp4(out.slice(0)), blobType: blob.type, blobAfter: order(await blob.arrayBuffer()), photoSame: (await fastStartVideo(photo)) === photo, broken: (await fastStartVideo(new Blob([new Uint8Array([0, 0, 0, 99, 1, 2])], { type: 'video/mp4' }))).size };
+    });
+    check('目次が最後にある動画は、投稿するときに目次を先頭へ移す（大きさは同じ）', r.before === 'mdat,moov' && r.after === 'moov,mdat' && r.same, JSON.stringify(r));
+    check('もう先頭にある動画は、そのまま', r.again === null);
+    check('投稿用のファイルとしても、形式はそのままで目次が先頭', r.blobType === 'video/mp4' && r.blobAfter === 'moov,mdat');
+    check('動画以外や、読めないファイルは、そのまま送る', r.photoSame && r.broken === 6);
+    const msg = await v.page.evaluate(() => {
+      [300, 500, 1500, 400, 2000, 350].forEach(recordVideoStart); recordVideoStart(null);
+      videoPerf.stalls = 2;
+      [600, 700, 800].forEach(recordVideoStart);
+      return usageSession.events.find(e => e.includes('動画の出だし'));
+    });
+    check('動画の出だしの速さを、10本ごとにまとめて利用ログに残す', !!msg && msg.includes('10本') && msg.includes('ふつう0.6秒') && msg.includes('1秒以上2本') && msg.includes('始まる前にスワイプ1本') && msg.includes('途中で止まった2回'), msg);
+    check('エラーなし', !v.errors.length, v.errors.join(' / '));
+    await v.context.close();
+  }
+
   // ========== iPhoneでホーム画面追加の案内 ==========
   state.section = 'iPhoneの案内';
   const iphoneUa = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';

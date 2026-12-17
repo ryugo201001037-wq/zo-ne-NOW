@@ -56,7 +56,7 @@ button:disabled{opacity:.5}
     <h3>まとめて保存</h3>
     <div class="btns">
       <button class="save" data-zip="images" hidden>画像13枚をまとめて保存</button>
-      <button class="copy save2" data-zip="all" hidden>動画もふくめて全部保存（17MB）</button>
+      <button class="copy save2" data-zip="all" hidden>動画もふくめて全部保存（約20MB）</button>
     </div>
     <div class="msg" id="mall"></div>
     <p class="note" style="margin:8px 0 0">1つのzipファイルで保存されます。iPhoneは「ファイル」アプリでzipをタップすると開けます。開いたフォルダで右上の「…」→「選択」→ 全部選んで共有 →「画像を保存」で写真に入ります。</p>
@@ -67,8 +67,10 @@ button:disabled{opacity:.5}
 </main>
 <script>
 {
-const W1 = '1週目（1日おき）', W2 = '2週目（毎日）';
+const W0 = '新しい動画（お試し）', W1 = '1週目（1日おき）', W2 = '2週目（毎日）';
 const posts = [
+  {w:W0, day:'好きな日', kind:'本物のアプリを録画', title:'★6が出るまでガチャを回す', video:'week3-gacha-real.mp4',
+   text:'★6が出るまで回した結果…🦊\n5分勉強するごとにガチャ1回。今日は何が出た？\n#勉強ガチャ #勉強アプリ #勉強垢 #ガチャ #中高生'},
   {w:W1, day:'月', kind:'あるある', title:'テスト前の中高生あるある', video:'video-aruaru.mp4',
    text:'全部やってた人はコメントに「全部」って書いて\n#中高生あるある #テスト前 #勉強垢さんと繋がりたい #あるある #勉強'},
   {w:W1, day:'水', kind:'POV', title:'5分だけのつもりが23:47', video:'video-pov.mp4',
@@ -96,7 +98,7 @@ const posts = [
 const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let lastW = '';
 document.getElementById('list').innerHTML = posts.map((p, i) => {
-  const head = p.w !== lastW ? `<h2>${p.w}</h2>${p.w === W1 ? '<p class="note">素材がそろっている4本。2週目に同じ内容の動画があるので、1日おきで十分です。</p>' : ''}` : '';
+  const head = p.w !== lastW ? `<h2>${p.w}</h2>${p.w === W0 ? '<p class="note">スライド形式の動画と比べるための1本。1週目か2週目のどこかに入れてください。</p>' : ''}${p.w === W1 ? '<p class="note">素材がそろっている4本。2週目に同じ内容の動画があるので、1日おきで十分です。</p>' : ''}` : '';
   lastW = p.w;
   const media = p.video
     ? `<video src="${p.video}#t=0.5" controls playsinline preload="metadata"></video>`

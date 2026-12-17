@@ -45,7 +45,7 @@ button:disabled{opacity:.5}
 <body>
 <main>
 <h1>ゾーンNOW<br><b>投稿キット</b></h1>
-<p class="lead">投稿する日の順に並んでいます。上から1つずつ進めてください。</p>
+<p class="lead">12月25日までの予定です。TikTokは1日2本（平日7時と20時、土日は12時と20時）、Instagramは20時の1本だけ。日付の順に上から進めてください。</p>
 <ol class="steps">
   <li><b>1</b>「保存」を押して、動画や画像をスマホに保存</li>
   <li><b>2</b>TikTok・Instagramで「＋」から、保存した動画を選ぶ</li>
@@ -56,10 +56,19 @@ button:disabled{opacity:.5}
     <h3>まとめて保存</h3>
     <div class="btns">
       <button class="save" data-zip="images" hidden>画像13枚をまとめて保存</button>
-      <button class="copy save2" data-zip="all" hidden>動画もふくめて全部保存（約25MB）</button>
+      <button class="copy save2" data-zip="all" hidden>動画もふくめて全部保存（約30MB）</button>
     </div>
     <div class="msg" id="mall"></div>
     <p class="note" style="margin:8px 0 0">1つのzipファイルで保存されます。iPhoneは「ファイル」アプリでzipをタップすると開けます。開いたフォルダで右上の「…」→「選択」→ 全部選んで共有 →「画像を保存」で写真に入ります。</p>
+  </div>
+</section>
+<section class="card wide" id="qr">
+  <div>
+    <h3>知り合いに送るQRカード</h3>
+    <p class="note" style="margin:0 0 10px">LINE・学校・塾の友達に。「入れたら友達追加して、勉強時間を見せ合おう」と一緒に送ると、入る理由が増えます。友達にSNSで紹介してもらうときは「#PR」を付けてもらってください。</p>
+    <img src="qr-card.png" alt="ゾーンNOWのQRコード（iPhoneはApp Store、Android・パソコンはブラウザ）" style="width:100%;border-radius:12px;display:block;margin-bottom:10px">
+    <div class="btns"><button class="save" data-file="qr-card.png" hidden>QRカードを保存</button></div>
+    <div class="msg" id="mqr"></div>
   </div>
 </section>
 <div id="list"></div>
@@ -67,42 +76,47 @@ button:disabled{opacity:.5}
 </main>
 <script>
 {
-const W0 = '新しい動画（お試し）', W1 = '1週目（1日おき）', W2 = '2週目（毎日）';
 const posts = [
-  {w:W0, day:'好きな日', kind:'本物のアプリを録画', title:'★6が出るまでガチャを回す', video:'week3-gacha-real.mp4',
-   text:'★6が出るまで回した結果…🦊\n5分勉強するごとにガチャ1回。今日は何が出た？\n#勉強ガチャ #勉強アプリ #勉強垢 #ガチャ #中高生'},
-  {w:W0, day:'好きな日', kind:'本物のアプリを録画', title:'「5分だけ」のつもりが32分', video:'week3-timer-real.mp4',
-   text:'5分だけのつもりが、気づいたら32分やってた⏱️\nしかもガチャ3回分もらえた\n#勉強タイマー #勉強記録 #勉強垢 #テスト勉強 #中学生'},
-  {w:W0, day:'好きな日', kind:'本物のアプリを録画', title:'写真を送るだけでAIが解説', video:'week3-ai-real.mp4',
-   text:'わからない問題、写真送るだけで考え方から教えてくれる📷\n「似た問題を出して」でそのまま練習もできる\n#勉強法 #高校数学 #数学 #勉強アプリ #勉強垢'},
-  {w:W1, day:'月', kind:'あるある', title:'テスト前の中高生あるある', video:'video-aruaru.mp4',
+  {w:"12月17日（木）", day:"20:00 TikTok・Instagram", kind:'本物のアプリの録画', title:'期末テストの点数を見て…', video:'xmas-test-returned.mp4',
+   text:'期末テスト返ってきて、次こそはって思った人へ\n5分だけのつもりで始めたら、気づいたら32分やってた⏱️\n#期末テスト #テスト返却 #勉強垢 #勉強タイマー #中高生'},
+  {w:"12月18日（金）", day:"7:00 TikTok", kind:'あるある', title:'テスト前の中高生あるある', video:'video-aruaru.mp4',
    text:'全部やってた人はコメントに「全部」って書いて\n#中高生あるある #テスト前 #勉強垢さんと繋がりたい #あるある #勉強'},
-  {w:W1, day:'水', kind:'POV', title:'5分だけのつもりが23:47', video:'video-pov.mp4',
+  {w:"12月18日（金）", day:"20:00 TikTok・Instagram", kind:'本物のアプリを録画', title:'「5分だけ」のつもりが32分', video:'week3-timer-real.mp4',
+   text:'5分だけのつもりが、気づいたら32分やってた⏱️\nしかもガチャ3回分もらえた\n#勉強タイマー #勉強記録 #勉強垢 #テスト勉強 #中学生'},
+  {w:"12月19日（土）", day:"12:00 TikTok", kind:'POV', title:'5分だけのつもりが23:47', video:'video-pov.mp4',
    text:'5分だけのつもりが毎回これ😇\nだから流れてくる動画を勉強にしてみた\n保存して、テスト前日の自分に見せて\n#勉強垢 #テスト勉強 #中学生 #高校生 #勉強法'},
-  {w:W1, day:'金', kind:'カルーセル（Instagram）', title:'やめなくていい勉強の始め方', images:[1,2,3,4,5,6].map(i=>'carousel/'+i+'.png'),
-   text:'スマホやめられない人へ📱\nやめなくていいから、入口だけ変えよう\n\n01 やめるより「入口」を変える\n02 目標は「5分だけ」\n03 ごほうびを先に決める\n04 わからないで止まらない\n\nあとで見返せるように保存しておいてね🔖\n#勉強法 #勉強垢 #スマホ依存 #定期テスト #勉強記録'},
-  {w:W1, day:'日', kind:'アプリ紹介', title:'見るだけで勉強スイッチON', video:'promo-video-lofibeat.mp4',
-   text:'SNSを見る時間を、勉強を始める時間に。\n「ゾーンNOW」で検索👀（プロフのリンクからも行けます）\n#勉強アプリ #勉強タイマー #勉強垢 #中学生 #高校生'},
-  {w:W2, day:'月', kind:'あるある', title:'勉強垢あるある', video:'week2/4-benkyoaka-aruaru.mp4',
+  {w:"12月19日（土）", day:"20:00 TikTok・Instagram", kind:'本物のアプリを録画', title:'★6が出るまでガチャを回す', video:'week3-gacha-real.mp4',
+   text:'★6が出るまで回した結果…🦊\n5分勉強するごとにガチャ1回。今日は何が出た？\n#勉強ガチャ #勉強アプリ #勉強垢 #ガチャ #中高生'},
+  {w:"12月20日（日）", day:"12:00 TikTok", kind:'あるある', title:'勉強垢あるある', video:'week2/4-benkyoaka-aruaru.mp4',
    text:'勉強垢やってる人、何個当てはまった？👀\n数字だけコメントして\n#勉強垢 #勉強垢さんと繋がりたい #あるある #勉強記録 #中高生'},
-  {w:W2, day:'火', kind:'機能', title:'5分勉強するとガチャ1回', video:'week2/1-gacha.mp4',
-   text:'5分勉強するごとにガチャ1回。図鑑うめたくて勉強してる\n★6出た人いる？\n#勉強ガチャ #勉強アプリ #勉強垢 #テスト勉強 #中学生'},
-  {w:W2, day:'水', kind:'カルーセル（Instagram）', title:'定期テスト2週間前にやること', images:[1,2,3,4,5,6,7].map(i=>'week2/carousel-test/'+i+'.png'),
-   text:'定期テスト2週間前にやること5つ📝\n01 範囲を全部書き出す\n02 1日の時間を先に決める\n03 最初は「5分だけ」\n04 わからない問題をためない\n05 やった時間を記録する\n\nテスト前に見返せるように保存しといてね🔖\n#定期テスト #テスト勉強 #勉強法 #勉強垢 #高校生'},
-  {w:W2, day:'木', kind:'POV', title:'おすすめが勉強動画だけの世界', video:'week2/5-pov-osusume.mp4',
+  {w:"12月20日（日）", day:"20:00 Instagram・TikTok（写真）", kind:'カルーセル（Instagram）', title:'やめなくていい勉強の始め方', images:[1,2,3,4,5,6].map(i=>'carousel/'+i+'.png'),
+   text:'スマホやめられない人へ📱\nやめなくていいから、入口だけ変えよう\n\n01 やめるより「入口」を変える\n02 目標は「5分だけ」\n03 ごほうびを先に決める\n04 わからないで止まらない\n\nあとで見返せるように保存しておいてね🔖\n#勉強法 #勉強垢 #スマホ依存 #定期テスト #勉強記録'},
+  {w:"12月21日（月）", day:"7:00 TikTok", kind:'POV', title:'おすすめが勉強動画だけの世界', video:'week2/5-pov-osusume.mp4',
    text:'こういうおすすめなら、ずっと見てていい\n#POV #勉強垢 #勉強動画 #中学生 #高校生'},
-  {w:W2, day:'金', kind:'文字だけ', title:'「やる気が出たらやる」が来ない理由', video:'week2/3-yaruki.mp4',
+  {w:"12月21日（月）", day:"20:00 TikTok・Instagram（この日に出す）", kind:'本物のアプリの録画', title:'共通テストまであと26日', video:'xmas-kyotsu-26days.mp4',
+   text:'共通テストまであと26日📅\nわからない問題で止まってる時間はない。写真を送るだけで考え方から解説\n#共通テスト #受験生 #大学受験 #勉強垢 #高校3年生'},
+  {w:"12月22日（火）", day:"7:00 TikTok", kind:'機能', title:'5分勉強するとガチャ1回', video:'week2/1-gacha.mp4',
+   text:'5分勉強するごとにガチャ1回。図鑑うめたくて勉強してる\n★6出た人いる？\n#勉強ガチャ #勉強アプリ #勉強垢 #テスト勉強 #中学生'},
+  {w:"12月22日（火）", day:"20:00 TikTok・Instagram", kind:'本物のアプリを録画', title:'写真を送るだけでAIが解説', video:'week3-ai-real.mp4',
+   text:'わからない問題、写真送るだけで考え方から教えてくれる📷\n「似た問題を出して」でそのまま練習もできる\n#勉強法 #高校数学 #数学 #勉強アプリ #勉強垢'},
+  {w:"12月23日（水）", day:"7:00 TikTok", kind:'文字だけ', title:'「やる気が出たらやる」が来ない理由', video:'week2/3-yaruki.mp4',
    text:'やる気が出るのを待ってたら、テスト終わってた人へ。\nまず5分だけ座ってみて\n#勉強モチベ #やる気 #勉強垢 #受験生'},
-  {w:W2, day:'土', kind:'機能', title:'写真を送るだけでAIが解説', video:'week2/2-ai-coach.mp4',
+  {w:"12月23日（水）", day:"20:00 Instagram・TikTok（写真）", kind:'カルーセル（Instagram）', title:'定期テスト2週間前にやること', images:[1,2,3,4,5,6,7].map(i=>'week2/carousel-test/'+i+'.png'),
+   text:'定期テスト2週間前にやること5つ📝\n01 範囲を全部書き出す\n02 1日の時間を先に決める\n03 最初は「5分だけ」\n04 わからない問題をためない\n05 やった時間を記録する\n\nテスト前に見返せるように保存しといてね🔖\n#定期テスト #テスト勉強 #勉強法 #勉強垢 #高校生'},
+  {w:"12月24日（木）", day:"7:00 TikTok", kind:'機能', title:'写真を送るだけでAIが解説', video:'week2/2-ai-coach.mp4',
    text:'わからない問題、写真送るだけで考え方から教えてくれる\n「似た問題を出して」で練習もできる\n#勉強法 #数学 #高校数学 #勉強アプリ #勉強垢'},
-  {w:W2, day:'日', kind:'ストーリー（夜21〜23時に）', title:'連続記録が切れそうで寝られない', video:'week2/6-streak.mp4',
+  {w:"12月24日（木）", day:"20:00 TikTok・Instagram", kind:'本物のアプリの録画', title:'クリスマス前なのに勉強してる人へ', video:'xmas-christmas.mp4',
+   text:'クリスマス前なのに勉強してる人、えらすぎる🎄\n5分勉強するごとにガチャ1回。ごほうびにどうぞ\n#クリスマス #勉強垢 #勉強ガチャ #勉強アプリ #中高生'},
+  {w:"12月25日（金）", day:"7:00 TikTok", kind:'アプリ紹介', title:'見るだけで勉強スイッチON', video:'promo-video-lofibeat.mp4',
+   text:'SNSを見る時間を、勉強を始める時間に。\n「ゾーンNOW」で検索👀（プロフのリンクからも行けます）\n#勉強アプリ #勉強タイマー #勉強垢 #中学生 #高校生'},
+  {w:"12月25日（金）", day:"22:00 TikTok・Instagram", kind:'ストーリー（夜21〜23時に）', title:'連続記録が切れそうで寝られない', video:'week2/6-streak.mp4',
    text:'23:52に気づいて焦るやつ\n連続記録、今何日目？🔥\n#勉強記録 #毎日勉強 #勉強垢 #連続記録'},
 ];
 
 const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let lastW = '';
 document.getElementById('list').innerHTML = posts.map((p, i) => {
-  const head = p.w !== lastW ? `<h2>${p.w}</h2>${p.w === W0 ? '<p class="note">本物のアプリを録画した3本。スライド形式の動画と比べるため、1週目か2週目のあいだに混ぜてください。</p>' : ''}${p.w === W1 ? '<p class="note">素材がそろっている4本。2週目に同じ内容の動画があるので、1日おきで十分です。</p>' : ''}` : '';
+  const head = p.w !== lastW ? `<h2>${p.w}</h2>` : '';
   lastW = p.w;
   const media = p.video
     ? `<video src="${p.video}#t=0.5" controls playsinline preload="metadata"></video>`
@@ -128,6 +142,7 @@ const msg = (i, t) => { document.getElementById('m' + i).textContent = t; };
 document.addEventListener('click', async e => {
   const b = e.target.closest('button');
   if (!b) return;
+  if (b.dataset.file) { if (dl) await saveFiles(b, 'qr', [b.dataset.file]); return; }
   if (b.dataset.zip) {
     if (!dl) return;
     const imgs = posts.filter(p => p.images).flatMap(p => p.images);

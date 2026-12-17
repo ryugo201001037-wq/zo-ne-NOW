@@ -253,7 +253,7 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
     await f.page.waitForTimeout(200);
     check('電波が戻ると帯が消える', !(await f.page.isVisible('#offline-banner')));
     await f.page.click('.screen.active [data-nav="profile"]'); await f.page.click('#profile-gear'); await f.page.waitForTimeout(200);
-    check('設定にバージョン', (await f.page.textContent('#settings-version')).includes('バージョン 1.0.0（ウェブ）'));
+    check('設定にバージョン', (await f.page.textContent('#settings-version')).includes('バージョン 1.0.1（ウェブ）'));
     check('設定からプライバシーポリシーを開ける（公開ページ・別のタブ）', await f.page.$eval('#settings-screen .privacy-link', a => a.href === 'https://ryugo201001037-wq.github.io/zo-ne-NOW/app/privacy.html' && a.target === '_blank'));
     check('登録画面に、利用規約とプライバシーポリシーへの同意（公開ページへのリンク）', await f.page.$eval('#onboarding-terms-row', el => el.textContent.includes('同意する') && el.querySelector('.privacy-link').href.endsWith('/privacy.html') && el.querySelector('.terms-link').href.endsWith('/terms.html')));  // （テストの準備で、規約への同意は済ませてある：tests/helpers.js）
     const policy = await f.context.newPage();
@@ -437,6 +437,33 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
     await tp.click('#confirm-cancel');
     check('エラーなし（長すぎる記録）', !t.errors.length, t.errors.join(' / '));
     await t.context.close();
+  }
+
+  // ========== 動画の出だしを速くする ==========
+  state.section = '動画の出だし';
+  {
+    const v = await openApp(browser, { name: 'ハヤ' });
+    const r = await v.page.evaluate(async () => {
+      const buf = await (await fetch('/tests/assets/moov-at-end.mp4')).arrayBuffer();
+      const order = b => mp4Boxes(new DataView(b), 0, b.byteLength).map(x => x.type).filter(t => t === 'moov' || t === 'mdat').join(',');
+      const out = fastStartMp4(buf.slice(0));
+      const blob = await fastStartVideo(new Blob([buf], { type: 'video/mp4' }));
+      const photo = new Blob([buf], { type: 'image/jpeg' });
+      return { before: order(buf), after: out && order(out), same: out && out.byteLength === buf.byteLength, again: out && fastStartMp4(out.slice(0)), blobType: blob.type, blobAfter: order(await blob.arrayBuffer()), photoSame: (await fastStartVideo(photo)) === photo, broken: (await fastStartVideo(new Blob([new Uint8Array([0, 0, 0, 99, 1, 2])], { type: 'video/mp4' }))).size };
+    });
+    check('目次が最後にある動画は、投稿するときに目次を先頭へ移す（大きさは同じ）', r.before === 'mdat,moov' && r.after === 'moov,mdat' && r.same, JSON.stringify(r));
+    check('もう先頭にある動画は、そのまま', r.again === null);
+    check('投稿用のファイルとしても、形式はそのままで目次が先頭', r.blobType === 'video/mp4' && r.blobAfter === 'moov,mdat');
+    check('動画以外や、読めないファイルは、そのまま送る', r.photoSame && r.broken === 6);
+    const msg = await v.page.evaluate(() => {
+      [300, 500, 1500, 400, 2000, 350].forEach(recordVideoStart); recordVideoStart(null);
+      videoPerf.stalls = 2;
+      [600, 700, 800].forEach(recordVideoStart);
+      return usageSession.events.find(e => e.includes('動画の出だし'));
+    });
+    check('動画の出だしの速さを、10本ごとにまとめて利用ログに残す', !!msg && msg.includes('10本') && msg.includes('ふつう0.6秒') && msg.includes('1秒以上2本') && msg.includes('始まる前にスワイプ1本') && msg.includes('途中で止まった2回'), msg);
+    check('エラーなし', !v.errors.length, v.errors.join(' / '));
+    await v.context.close();
   }
 
   // ========== iPhoneでホーム画面追加の案内 ==========

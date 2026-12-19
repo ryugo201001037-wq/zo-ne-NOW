@@ -5,3 +5,8 @@ tests/output/
 www/
 *.jks
 *.keystore
+
+# pitch build outputs
+pitch/v5/out/
+pitch/v5/prev/
+__pycache__/

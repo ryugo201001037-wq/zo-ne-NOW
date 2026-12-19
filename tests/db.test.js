@@ -270,6 +270,9 @@ check('お互いにフォローになり、友達になる', friendsOf(G).out.st
 check('招待した人には「フォローされました」の通知が届く', as(F, `select count(*) from notifications where type = 'follow' and actor_id = '${G}'`).out === '1');
 check('もう一度開いても、エラーにならず同じ結果', as(G, `select id from public.accept_invite('${codeF.out}')`).out === F && psql(`select count(*) from follows where (follower_id, followee_id) in (('${F}', '${G}'), ('${G}', '${F}'))`) === '2');
 check('ログインしていないと使えない', !as(null, `select * from public.accept_invite('${codeF.out}')`).ok);
+check('招待リンクから友達になった人の数を、招待した本人が見られる（同じ人が何度開いても1人）', as(F, 'select public.my_invite_accepted()').out === '1');
+check('招待していない人は0人', as(G, 'select public.my_invite_accepted()').out === '0');
+check('ログインしていないと数は見られない', !as(null, 'select public.my_invite_accepted()').ok || as(null, 'select public.my_invite_accepted()').out === '0');
 psql(`delete from auth.users where id in ('${F}', '${G}');`);
 check('退会すると合言葉も消える', psql('select count(*) from invites') === '0');
 

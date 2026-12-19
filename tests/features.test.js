@@ -6,7 +6,7 @@ const { check, state, report } = createChecker();
 const dayKey = n => { const d = new Date(); const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() - n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 
 // プロフィールと勉強記録を入れた状態で開く
-async function openApp(browser, { name, grade = 'junior2', log = [], ua } = {}) {
+async function openApp(browser, { name, grade = 'junior2', log = [], ua, query = '' } = {}) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: true, ...(ua ? { userAgent: ua } : {}) });
   const page = await context.newPage();
   const errors = [];
@@ -19,7 +19,7 @@ async function openApp(browser, { name, grade = 'junior2', log = [], ua } = {}) 
       localStorage.setItem('zonenow_study_log', JSON.stringify(log));
     }
   }, [name, grade, log]);
-  await page.goto(APP_URL);
+  await page.goto(APP_URL + query);
   // 開いて1.2秒後に「タイマーが動いていたら、おかえり」の確認がある。それが済んでからテストを始める
   // （先にテストでタイマーを動かすと、その確認が出て邪魔をすることがある）
   await page.waitForTimeout(1400);
@@ -253,7 +253,7 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
     await f.page.waitForTimeout(200);
     check('電波が戻ると帯が消える', !(await f.page.isVisible('#offline-banner')));
     await f.page.click('.screen.active [data-nav="profile"]'); await f.page.click('#profile-gear'); await f.page.waitForTimeout(200);
-    check('設定にバージョン', (await f.page.textContent('#settings-version')).includes('バージョン 1.0.1（ウェブ）'));
+    check('設定にバージョン', (await f.page.textContent('#settings-version')).includes('バージョン 1.1.0（ウェブ）'));
     check('設定からプライバシーポリシーを開ける（公開ページ・別のタブ）', await f.page.$eval('#settings-screen .privacy-link', a => a.href === 'https://ryugo201001037-wq.github.io/zo-ne-NOW/app/privacy.html' && a.target === '_blank'));
     check('登録画面に、利用規約とプライバシーポリシーへの同意（公開ページへのリンク）', await f.page.$eval('#onboarding-terms-row', el => el.textContent.includes('同意する') && el.querySelector('.privacy-link').href.endsWith('/privacy.html') && el.querySelector('.terms-link').href.endsWith('/terms.html')));  // （テストの準備で、規約への同意は済ませてある：tests/helpers.js）
     const policy = await f.context.newPage();
@@ -516,6 +516,54 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
     check('スワイプが止まるまでの間に、動画が最初に戻らない（始めるのは1回だけ）', starts.n === 1 && starts.active, JSON.stringify(starts));
     check('エラーなし', !v.errors.length, v.errors.join(' / '));
     await v.context.close();
+  }
+
+  // ========== 記念キャラ ==========
+  state.section = '記念キャラ';
+  {
+    const m = await openApp(browser, { name: 'キネン', query: '?milestoneTest' });
+    await m.page.waitForTimeout(2800); // 開いてすぐの確認（2.5秒後）が終わるまで待つ
+    const first = await m.page.evaluate(() => ({ early: !!loadGacha().badges.early, dialog: document.getElementById('milestone-dialog').classList.contains('show'), text: document.getElementById('milestone-list').textContent }));
+    check('2027年3月31日までに登録した人は、開いたときに「はじまりのサクラ」をもらう（お祝いが出る）', first.early && first.dialog && first.text.includes('はじまりのサクラ'), JSON.stringify(first));
+    await m.page.click('#milestone-close');
+    const r = await m.page.evaluate(() => {
+      const day = n => dateKeyDaysAgo(n);
+      const log = [];
+      // タイマーで合計11時間（10日前〜1日前に毎日）＋手入力で100時間（手入力は数えない）
+      for (let i = 1; i <= 10; i++) log.push({ id: 't' + i, subject: 'math', seconds: 3960, date: day(i), source: 'timer', createdAt: 1 });
+      log.push({ id: 'm1', subject: 'math', seconds: 360000, date: day(30), source: 'manual', createdAt: 1 });
+      saveJSON(STUDY_LOG_KEY, log);
+      saveJSON(FRIENDS_KEY, Array.from({ length: 10 }, (_, i) => ({ id: 'f' + i, name: '友' + i })));
+      const got = checkMilestones().map(x => x.id).sort();
+      const again = checkMilestones().length;
+      const notes = loadNotifications().filter(n => n.type === 'milestone').length;
+      return { got, again, notes, dialog: document.getElementById('milestone-dialog').classList.contains('show'), rows: document.querySelectorAll('#milestone-list .milestone-row').length };
+    });
+    check('タイマー10時間・10日連続・友達10人で、記念キャラを3体もらう（手入力の時間は数えない）', JSON.stringify(r.got) === JSON.stringify(['friends10', 'hours10', 'streak10']), JSON.stringify(r));
+    check('一度に何体もらっても、お祝いは1回にまとめて出す', r.dialog && r.rows === 3);
+    check('もう一度確かめても、同じキャラは2回もらわない（通知も1回ずつ）', r.again === 0 && r.notes === 4, JSON.stringify(r));
+    await m.page.click('#milestone-see'); await m.page.waitForTimeout(300);
+    const book = await m.page.evaluate(() => ({
+      screen: document.querySelector('.screen.active').id,
+      summary: document.getElementById('milestone-summary').textContent,
+      owned: [...document.querySelectorAll('#milestone-grid .milestone-item:not(.is-unowned) .gacha-item-name')].map(e => e.textContent),
+      rest: document.querySelector('#milestone-grid [data-milestone-id="hours50"]').textContent,
+      friendsRest: document.querySelector('#milestone-grid [data-milestone-id="friends50"]').textContent,
+      celebrate: loadGacha().celebrate.length,
+    }));
+    check('「図鑑で見る」で、記念キャラの図鑑を開く（もらった4体に名前が出る）', book.screen === 'gacha-screen' && book.summary === '4 / 14 体 もらいました' && book.owned.length === 4 && book.celebrate === 0, JSON.stringify(book));
+    check('まだのキャラは、条件とあとどれくらいかを出す', book.rest.includes('タイマーで合計50時間勉強') && book.rest.includes('あと39時間') && book.friendsRest.includes('あと40人'), JSON.stringify(book));
+    const post = await m.page.evaluate(() => {
+      VIDEOS.unshift({ ...VIDEOS[0], id: 'my-video', own: true, mediaType: 'video', cloud: false });
+      return checkMilestones().map(x => x.id);
+    });
+    check('動画を投稿すると「はっしんオウム」をもらう', JSON.stringify(post) === '["post"]', JSON.stringify(post));
+    const inv = await m.page.evaluate(() => { saveJSON(INVITED_BY_LINK_KEY, true); return checkMilestones().map(x => x.id); });
+    check('招待リンクで友達になると「てがみのハト」をもらう', JSON.stringify(inv) === '["invite"]', JSON.stringify(inv));
+    const late = await m.page.evaluate(() => { const g = loadGacha(); delete g.badges.early; saveGacha(g); saveJSON(PROFILE_KEY, { ...loadProfile(), createdAt: new Date('2027-04-01T00:00:00+09:00').getTime() }); return checkMilestones().map(x => x.id); });
+    check('2027年4月1日より後に登録した人は、サクラはもらえない', JSON.stringify(late) === '[]', JSON.stringify(late));
+    check('エラーなし', !m.errors.length, m.errors.join(' / '));
+    await m.context.close();
   }
 
   // ========== 好みに合わせた・飽きない並び ==========

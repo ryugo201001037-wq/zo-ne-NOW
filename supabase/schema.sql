@@ -434,6 +434,9 @@ end $$;
 revoke all on function public.my_invite_code() from public, anon;
 grant execute on function public.my_invite_code() to authenticated;
 
+-- 自分の招待リンクから友達になった人の数（記念キャラ「てがみのハト」に使う。2026年12月に追加）
+alter table public.invites add column if not exists accepted integer not null default 0;
+
 -- 招待リンクから始めた：お互いにフォローして友達になる。招待した人のIDと名前を返す（合言葉が違う・自分の合言葉なら何も返さない）
 create or replace function public.accept_invite(p_code text)
 returns table (id uuid, name text)
@@ -443,12 +446,24 @@ begin
   if auth.uid() is null then raise exception 'not logged in'; end if;
   select i.user_id into inviter from public.invites i where i.code = p_code;
   if inviter is null or inviter = auth.uid() then return; end if;
+  -- まだ友達でなかった人だけ数える（同じリンクを何度開いても増えない）
+  if not exists (select 1 from public.follows f where f.follower_id = auth.uid() and f.followee_id = inviter) then
+    update public.invites set accepted = accepted + 1 where code = p_code;
+  end if;
   insert into public.follows (follower_id, followee_id) values (auth.uid(), inviter) on conflict do nothing;
   insert into public.follows (follower_id, followee_id) values (inviter, auth.uid()) on conflict do nothing;
   return query select inviter, coalesce((select p.name from public.profiles p where p.id = inviter), '');
 end $$;
 revoke all on function public.accept_invite(text) from public, anon;
 grant execute on function public.accept_invite(text) to authenticated;
+
+-- 自分の招待リンクから友達になった人の数
+create or replace function public.my_invite_accepted() returns integer
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select i.accepted from public.invites i where i.user_id = auth.uid()), 0);
+$$;
+revoke all on function public.my_invite_accepted() from public, anon;
+grant execute on function public.my_invite_accepted() to authenticated;
 
 -- ---- タグの直し（2026年11月）：名前の空白で分かれてしまったタグ・絵文字の残りが付いたタグ ----
 -- 何度実行しても同じ結果になる（直すものがなければ何もしない）

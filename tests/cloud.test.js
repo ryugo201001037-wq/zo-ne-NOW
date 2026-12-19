@@ -271,7 +271,7 @@ function startFakeSupabase() {
     page.on('pageerror', e => errors.push(e.message));
     await page.addInitScript(([url, init, config]) => {
       window.confirm = () => false;
-      window.ZONENOW_CONFIG = { supabaseUrl: url, supabaseAnonKey: 'test-anon-key', aiServerUrl: '', ...config };
+      window.ZONENOW_CONFIG = { supabaseUrl: url, supabaseAnonKey: 'test-anon-key', aiServerUrl: '', milestones: false, ...config };
       if (!sessionStorage.getItem('seeded')) {
         sessionStorage.setItem('seeded', '1');
         localStorage.setItem('zonenow_first_try_shown', 'true'); // 「まずは5分だけ」は features.test.js で確かめる
@@ -339,7 +339,7 @@ function startFakeSupabase() {
   await nav(page, 'profile'); await page.click('#profile-gear'); await page.waitForTimeout(200);
   await page.fill('#feedback-input', 'AIの画面の送信ボタンが押しにくい');
   await page.click('#feedback-send');
-  check('ご意見がサーバーに届く（誰からか・バージョン・ウェブ）', await waitFor(() => fake.feedback.length === 1 && fake.feedback[0].user_id === uid && fake.feedback[0].message.includes('押しにくい') && fake.feedback[0].platform === 'web' && fake.feedback[0].app_version === '1.0.1'), JSON.stringify(fake.feedback));
+  check('ご意見がサーバーに届く（誰からか・バージョン・ウェブ）', await waitFor(() => fake.feedback.length === 1 && fake.feedback[0].user_id === uid && fake.feedback[0].message.includes('押しにくい') && fake.feedback[0].platform === 'web' && fake.feedback[0].app_version === '1.1.0'), JSON.stringify(fake.feedback));
   check('送ったら入力欄は空に', (await page.inputValue('#feedback-input')) === '');
   await page.click('#settings-back'); await page.waitForTimeout(150);
 
@@ -351,7 +351,7 @@ function startFakeSupabase() {
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   check('閉じると、開いてから閉じるまでの行動が1行でサーバーに届く', await waitFor(() => fake.usage.some(u => /\d\d:\d\d 起動 → .*タイマー開始（数学） → .*タイマー一時停止 → \d\d:\d\d 終了$/.test(u.narrative))), JSON.stringify(fake.usage));
   const usageRow = fake.usage.find(u => u.narrative.includes('タイマー開始（数学）'));
-  check('だれが・いつ・ウェブ・バージョンも入る', usageRow && usageRow.user_id === uid && usageRow.name === 'みなと' && usageRow.platform === 'web' && usageRow.app_version === '1.0.1'
+  check('だれが・いつ・ウェブ・バージョンも入る', usageRow && usageRow.user_id === uid && usageRow.name === 'みなと' && usageRow.platform === 'web' && usageRow.app_version === '1.1.0'
     && Date.parse(usageRow.ended_at) >= Date.parse(usageRow.started_at), JSON.stringify(usageRow));
   check('記録には、送り直しを見分ける番号（client_id）が付く', !!usageRow.client_id && usageRow.client_id.length >= 16);
   // 送れたのに返事を受け取る前にアプリが閉じられた場合：同じ記録がもう一度キューに入って送られる

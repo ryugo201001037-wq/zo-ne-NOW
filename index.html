@@ -179,6 +179,19 @@
     background:rgba(16,19,26,.82); backdrop-filter:blur(10px);
   }
   #study-nudge.show{ display:flex; }
+  #milestone-dialog{
+    position:absolute; inset:0; z-index:32; display:none;
+    align-items:center; justify-content:center; padding:0 28px;
+    background:rgba(16,19,26,.86);
+  }
+  #milestone-dialog.show{ display:flex; }
+  .milestone-list{ display:flex; flex-direction:column; gap:10px; margin:6px 0 20px; max-height:46vh; overflow-y:auto; }
+  .milestone-row{ display:flex; align-items:center; gap:12px; text-align:left; padding:10px 12px; border-radius:14px; background:rgba(255,255,255,.08); }
+  .milestone-row-emoji{ font-size:34px; line-height:1; }
+  .milestone-row-name{ font-weight:800; font-size:15px; }
+  .milestone-row-cond{ font-family:var(--font-ui); font-size:12px; color:rgba(255,255,255,.65); margin-top:2px; }
+  .gacha-item-cond{ font-family:var(--font-ui); font-size:10px; line-height:1.35; color:rgba(255,255,255,.6); margin-top:3px; }
+  .milestone-item.is-unowned .gacha-item-emoji{ opacity:.5; }
   #intro-overlay{
     position:absolute; inset:0; z-index:31; display:none;
     align-items:center; justify-content:center; padding:0 28px;
@@ -1249,6 +1262,15 @@
       </div>
     </div>
 
+    <div id="milestone-dialog" role="dialog" aria-modal="true" aria-labelledby="milestone-title">
+      <div class="nudge-card">
+        <h2 class="nudge-title" id="milestone-title">記念キャラを手に入れた！</h2>
+        <div class="milestone-list" id="milestone-list"></div>
+        <button class="study-btn primary full" id="milestone-see">図鑑で見る</button>
+        <button class="text-link" id="milestone-close">とじる</button>
+      </div>
+    </div>
+
     <div id="install-banner">
       <img class="ib-icon" src="icons/icon-192.png" alt="" />
       <div class="ib-text">
@@ -1462,6 +1484,12 @@
         <div class="record-section-title">図鑑</div>
         <p class="gacha-book-summary" id="gacha-book-summary"></p>
         <div class="gacha-grid" id="gacha-grid"></div>
+      </div>
+
+      <div class="study-card gacha-book" id="milestone-book">
+        <div class="record-section-title">記念キャラ</div>
+        <p class="gacha-book-summary" id="milestone-summary"></p>
+        <div class="gacha-grid" id="milestone-grid"></div>
       </div>
     </div>
   </section>
@@ -2417,7 +2445,7 @@ function updateNotifyBadges(){
 }
 
 // アプリのバージョン（iPhoneアプリの版を上げるときは ios の MARKETING_VERSION もそろえる）
-const APP_VERSION = '1.0.1';
+const APP_VERSION = '1.1.0';
 
 // ---- どこで動いているか（ウェブ／iPhoneアプリ） ----
 // iPhoneアプリ（Capacitor）の中では window.Capacitor がある。ウェブ用の仕組み（Service Worker・ホーム画面に追加）は使わない
@@ -2860,6 +2888,7 @@ function closeConfirm(result){
   const resolve = confirmResolve;
   confirmResolve = null;
   if(resolve) resolve(result);
+  setTimeout(()=>{ if(typeof maybeCelebrateMilestones === 'function') maybeCelebrateMilestones(); }, 400); // 確認のあとに、次の確認が続かなければ
 }
 document.getElementById('confirm-ok').addEventListener('click', ()=> closeConfirm(true));
 document.getElementById('confirm-cancel').addEventListener('click', ()=> closeConfirm(false));
@@ -2979,6 +3008,7 @@ const NAV_PARENT = { search:'home', notifications:'profile', history:'record', p
 function showScreen(name){
   Object.values(screens).forEach(s=>s.classList.remove('active'));
   screens[name].classList.add('active');
+  if(typeof maybeCelebrateMilestones === 'function') setTimeout(maybeCelebrateMilestones, 0);
   if(name === 'record') renderRecordScreen();
   if(name === 'gacha') renderGachaScreen();
   if(name === 'profile') renderProfileScreen();
@@ -3934,6 +3964,7 @@ document.getElementById('nudge-continue').addEventListener('click', ()=>{
   usageEvent('「まだ見る」を選択');
   studyNudgeEl.classList.remove('show');
   resumeFeed();
+  maybeCelebrateMilestones();
 });
 document.getElementById('nudge-start').addEventListener('click', ()=>{
   usageEvent('「勉強を始める」を選択');
@@ -4748,6 +4779,7 @@ function addStudyEntry(subject, subjectOther, seconds, date, source){
     return false;
   }
   if(date === localDateKey()) checkStudyMilestones();
+  checkMilestones();
   renderFeedStreak();
   if(typeof applyReminder === 'function') applyReminder({ silent:true }); // リマインドの文面（連続日数など）を新しくする
   tapFeedback('MEDIUM');
@@ -4979,6 +5011,123 @@ const GACHA_CHARACTERS = [
   { id:'dragon',    rarity:9,  emoji:'🐉',    name:'ごうかくリュウ',     weight:0.4 },
   { id:'phoenix',   rarity:10, emoji:'🔥',    name:'きせきのホウオウ',   weight:0.1 },
 ];
+// ---- 記念キャラ（ガチャでは出ない。条件を満たすともらえる） ----
+// 勉強時間（タイマーの分だけ）・連続日数（これまでのいちばん長い連続）・友達の数・招待・投稿・早く登録した人。
+// 一度もらったら、あとで条件を下回っても消えない。ガチャと同じ GACHA_KEY に入れる（バックアップにも入る）
+const EARLY_SIGNUP_UNTIL = new Date('2027-04-01T00:00:00+09:00').getTime(); // 2027年3月31日（日本時間）までに登録
+const INVITE_ACCEPTED_KEY = 'zonenow_invite_accepted'; // 自分の招待リンクから友達になった人の数（サーバーから）
+const INVITED_BY_LINK_KEY = 'zonenow_invited_by_link';  // 自分が招待リンクから友達になった
+const MILESTONE_CHARACTERS = [
+  { id:'hours10',   emoji:'🐣', name:'はじめのヒヨコ',     cond:'タイマーで合計10時間勉強',   stat:'hours',   goal:10 },
+  { id:'hours50',   emoji:'🐢', name:'コツコツカメ',       cond:'タイマーで合計50時間勉強',   stat:'hours',   goal:50 },
+  { id:'hours100',  emoji:'🦁', name:'ねばりのライオン',   cond:'タイマーで合計100時間勉強',  stat:'hours',   goal:100 },
+  { id:'hours1000', emoji:'🦄', name:'でんせつのユニコーン', cond:'タイマーで合計1000時間勉強', stat:'hours',   goal:1000 },
+  { id:'streak10',  emoji:'🐿️', name:'まいにちリス',       cond:'10日連続で勉強',            stat:'streak',  goal:10 },
+  { id:'streak50',  emoji:'🐧', name:'つづけるペンギン',   cond:'50日連続で勉強',            stat:'streak',  goal:50 },
+  { id:'streak100', emoji:'🐬', name:'ひゃくにちイルカ',   cond:'100日連続で勉強',           stat:'streak',  goal:100 },
+  { id:'streak365', emoji:'🐳', name:'いちねんクジラ',     cond:'1年（365日）連続で勉強',     stat:'streak',  goal:365 },
+  { id:'early',     emoji:'🌸', name:'はじまりのサクラ',   cond:'2027年3月31日までに登録',    stat:'early',   goal:1 },
+  { id:'friends10', emoji:'🐝', name:'なかまのミツバチ',   cond:'友達が10人',                stat:'friends', goal:10 },
+  { id:'friends50', emoji:'🐺', name:'むれのオオカミ',     cond:'友達が50人',                stat:'friends', goal:50 },
+  { id:'friends100',emoji:'🦩', name:'にぎやかフラミンゴ', cond:'友達が100人',               stat:'friends', goal:100 },
+  { id:'invite',    emoji:'🕊️', name:'てがみのハト',       cond:'招待リンクで友達になる',      stat:'invite',  goal:1 },
+  { id:'post',      emoji:'🦜', name:'はっしんオウム',     cond:'動画を投稿する',             stat:'post',    goal:1 },
+];
+function longestStudyStreak(){
+  const days = [...new Set(loadStudyLog().map(e=> e.date))].sort();
+  let best = 0, run = 0, prev = null;
+  for(const d of days){
+    const t = new Date(d + 'T00:00:00').getTime();
+    run = prev !== null && Math.round((t - prev) / 86400000) === 1 ? run + 1 : 1;
+    best = Math.max(best, run);
+    prev = t;
+  }
+  return best;
+}
+function milestoneStats(){
+  const profile = loadProfile();
+  return {
+    hours: loadStudyLog().filter(e=> e.source === 'timer').reduce((n, e)=> n + (Number(e.seconds) || 0), 0) / 3600,
+    streak: longestStudyStreak(),
+    friends: loadJSON(FRIENDS_KEY, []).length,
+    invite: (Number(loadJSON(INVITE_ACCEPTED_KEY, 0)) || 0) + (loadJSON(INVITED_BY_LINK_KEY, false) ? 1 : 0),
+    post: VIDEOS.some(v=> v.own && v.mediaType !== 'image') ? 1 : 0,
+    early: profile && (Number(profile.createdAt) || Date.now()) < EARLY_SIGNUP_UNTIL ? 1 : 0,
+  };
+}
+// 条件を満たした記念キャラを渡す（新しくもらったものは、お祝いの画面と通知で知らせる）
+const MILESTONES_ON = zonenowConfig.milestones !== false; // テストで止められるように
+function checkMilestones(){
+  if(!MILESTONES_ON || !loadProfile()) return [];
+  const g = loadGacha();
+  const st = milestoneStats();
+  const fresh = MILESTONE_CHARACTERS.filter(m=> !g.badges[m.id] && st[m.stat] >= m.goal);
+  if(!fresh.length){ maybeCelebrateMilestones(); return []; }
+  fresh.forEach(m=>{ g.badges[m.id] = Date.now(); });
+  g.celebrate = [...g.celebrate.filter(id=> !fresh.some(m=> m.id === id)), ...fresh.map(m=> m.id)];
+  saveGacha(g);
+  fresh.forEach(m=>{
+    addNotification('milestone', `記念キャラ「${m.name}」を手に入れました（${m.cond}）`, `milestone:${m.id}`);
+    usageEvent(`記念キャラ：${m.name}`);
+  });
+  if(screens.gacha.classList.contains('active')) renderMilestoneBook();
+  maybeCelebrateMilestones();
+  return fresh;
+}
+// ほかの画面（確認・使い方・声かけなど）が開いていないときに、お祝いを出す。開いていたら、次に画面を切り替えたときに出す
+function maybeCelebrateMilestones(){
+  const g = loadGacha();
+  if(!g.celebrate.length) return;
+  const busy = ['confirm-dialog', 'study-nudge', 'intro-overlay', 'milestone-dialog', 'upload-overlay']
+    .some(id=>{ const el = document.getElementById(id); return el && (el.classList.contains('show') || getComputedStyle(el).display !== 'none'); })
+    || document.querySelector('.sheet-overlay.show') || !screens.onboarding || screens.onboarding.classList.contains('active');
+  if(busy) return;
+  const list = g.celebrate.map(id=> MILESTONE_CHARACTERS.find(m=> m.id === id)).filter(Boolean);
+  document.getElementById('milestone-list').innerHTML = list.map(m=>`
+    <div class="milestone-row">
+      <div class="milestone-row-emoji">${m.emoji}</div>
+      <div><div class="milestone-row-name">${escapeHtml(m.name)}</div><div class="milestone-row-cond">${escapeHtml(m.cond)}</div></div>
+    </div>`).join('');
+  document.getElementById('milestone-dialog').classList.add('show');
+  tapFeedback('MEDIUM');
+}
+function closeMilestoneDialog(){
+  const g = loadGacha();
+  g.celebrate = [];
+  saveGacha(g);
+  document.getElementById('milestone-dialog').classList.remove('show');
+}
+document.getElementById('milestone-close').addEventListener('click', closeMilestoneDialog);
+document.getElementById('milestone-see').addEventListener('click', ()=>{
+  closeMilestoneDialog();
+  showScreen('gacha');
+  document.getElementById('milestone-book').scrollIntoView({ block:'start' });
+});
+// 図鑑の「記念キャラ」。まだのものは条件と、あとどれくらいかを出す
+function milestoneRest(m, st){
+  const left = m.goal - st[m.stat];
+  if(m.stat === 'hours') return `あと${Math.max(1, Math.ceil(left))}時間`;
+  if(m.stat === 'streak') return `いちばん長い連続 ${st.streak}日`;
+  if(m.stat === 'friends') return `あと${Math.max(1, Math.ceil(left))}人`;
+  return '';
+}
+function renderMilestoneBook(){
+  const g = loadGacha();
+  const st = milestoneStats();
+  const owned = MILESTONE_CHARACTERS.filter(m=> g.badges[m.id]).length;
+  document.getElementById('milestone-summary').textContent = `${owned} / ${MILESTONE_CHARACTERS.length} 体 もらいました`;
+  document.getElementById('milestone-grid').innerHTML = MILESTONE_CHARACTERS.map(m=>{
+    const has = !!g.badges[m.id];
+    const rest = has ? '' : milestoneRest(m, st);
+    return `
+    <div class="gacha-item milestone-item ${has ? 'tier-epic' : 'is-unowned'}" data-milestone-id="${m.id}">
+      <div class="gacha-item-emoji">${has ? m.emoji : '？'}</div>
+      <div class="gacha-item-name">${has ? escapeHtml(m.name) : '？？？'}</div>
+      <div class="gacha-item-cond">${escapeHtml(m.cond)}${rest ? `<br>${escapeHtml(rest)}` : ''}</div>
+    </div>`;
+  }).join('');
+}
+
 // 前のプロトタイプ（同じサイトのいちばん上）で集めた分は、ウェブ版では最初に一度だけ引き継ぐ（プロトタイプ側は消さない）
 const PROTO_GACHA_KEYS = { spins:'zonenow_mvp_gacha_spins_available', collection:'zonenow_mvp_gacha_collection' };
 function loadGacha(){
@@ -4988,9 +5137,11 @@ function loadGacha(){
       spins: Math.max(0, Math.floor(Number(saved.spins) || 0)),
       daily: saved.daily && typeof saved.daily === 'object' ? saved.daily : { date:'', count:0 },
       collection: saved.collection && typeof saved.collection === 'object' ? saved.collection : {},
+      badges: saved.badges && typeof saved.badges === 'object' ? saved.badges : {},
+      celebrate: Array.isArray(saved.celebrate) ? saved.celebrate : [],
     };
   }
-  const fresh = { spins:0, daily:{ date:'', count:0 }, collection:{} };
+  const fresh = { spins:0, daily:{ date:'', count:0 }, collection:{}, badges:{}, celebrate:[] };
   try{
     const protoSpins = parseInt(localStorage.getItem(PROTO_GACHA_KEYS.spins) || '0', 10) || 0;
     const protoCollection = JSON.parse(localStorage.getItem(PROTO_GACHA_KEYS.collection) || 'null');
@@ -5077,6 +5228,7 @@ function renderGachaScreen(){
   }
   renderGachaSpins();
   renderGachaBook();
+  renderMilestoneBook();
 }
 document.getElementById('gacha-ok').addEventListener('click', renderGachaScreen);
 document.getElementById('gacha-open').addEventListener('click', ()=> showScreen('gacha'));
@@ -5325,7 +5477,7 @@ document.getElementById('record-reset').addEventListener('click', async ()=>{
 });
 
 // ---- 通知画面：開いたら既読にする ----
-const NOTIFY_ICONS = { streak:'flame', like:'heart', comment:'comment', follow:'user' };
+const NOTIFY_ICONS = { streak:'flame', like:'heart', comment:'comment', follow:'user', milestone:'gift' };
 document.getElementById('notify-empty-icon').innerHTML = icon('bell');
 function renderNotificationsScreen(){
   const local = loadNotifications();
@@ -5658,6 +5810,7 @@ document.getElementById('preview-post').addEventListener('click', async ()=>{
     showScreen('home');
     usageEvent(`投稿（${published.mediaType === 'image' ? '写真' : '動画'}）`);
     showToast('投稿しました！みんなのフィードに流れます');
+    checkMilestones();
     return;
   }
 
@@ -6008,7 +6161,7 @@ document.getElementById('bulk-submit').addEventListener('click', async ()=>{
     renderResults();
     tapFeedback('MEDIUM');
   }
-  if(done) usageEvent(`まとめて投稿（${done}本）`);
+  if(done){ usageEvent(`まとめて投稿（${done}本）`); checkMilestones(); }
   showToast(failed ? `${done}本を投稿しました。送れなかった動画が${failed}本あります（もう一度押すと送り直します）` : `${done}本を投稿しました！`);
 });
 
@@ -6116,6 +6269,7 @@ async function loadCloudPosts(){
   }
 
   loadCloudStats(VIDEOS.filter(v=> v.cloud).map(v=> v.id));
+  checkMilestones(); // 自分の投稿が読み込めたので「動画を投稿する」を確かめる
   const shared = !SHARED_VIDEO && SHARED_VIDEO_ID && !sharedCloudShown ? VIDEOS.find(v=> v.cloud && v.id === SHARED_VIDEO_ID) : null;
   const current = currentSlide && VIDEOS.find(v=> v.id === currentSlide.dataset.id);
   if(shared){ sharedCloudShown = true; renderFeed(shared); }
@@ -7277,6 +7431,7 @@ document.getElementById('onboarding-submit').addEventListener('click', async ()=
   queueSync({ type:'profile' });
   renderFeedStreak();
   acceptPendingInvite(); // 招待リンクで開いた人は、登録できたらすぐ友達に
+  checkMilestones(); // 早く登録した人の記念キャラなど
   if(!profileEditMode && loadStudyLog().length) queueSync({ type:'log_upsert' }); // 前から端末にあった記録も送る
 
   if(profileEditMode){
@@ -7320,6 +7475,7 @@ document.getElementById('intro-start').addEventListener('click', ()=>{
   introEl.classList.remove('show');
   usageEvent('使い方の説明→動画を見てみる');
   resumeFeed();
+  setTimeout(maybeCelebrateMilestones, 400);
   const p = loadProfile();
   if(p) showToast(`ようこそ、${p.name}さん。上にスワイプしてみよう`);
   setTimeout(maybeSuggestReminder, 1500);
@@ -7464,6 +7620,12 @@ function loadCloudFriends(){
       })));
       document.getElementById('profile-friends-count').textContent = data.length;
       renderProfileInvite();
+      // 自分の招待リンクから友達になった人の数（関数がまだない＝SQLを実行する前は、数えない）
+      try{
+        const res = await client.rpc('my_invite_accepted');
+        if(!res.error && res.data != null) saveJSON(INVITE_ACCEPTED_KEY, Number(res.data) || 0);
+      }catch(e){}
+      checkMilestones();
       if(screens.people.classList.contains('active') && peopleTab === 'friends') renderPeopleScreen();
     }catch(e){
       // 電波がないなど：前に読んだ分を出しておく
@@ -7563,6 +7725,8 @@ function acceptPendingInvite(){
       list.push({ id: inviter.id, name: inviter.name || '友達' });
       saveJSON(FOLLOW_KEY, list);
       usageEvent('招待リンクから友達になった');
+      saveJSON(INVITED_BY_LINK_KEY, true);
+      checkMilestones();
       showToast(`${inviter.name || '招待した人'}さんと友達になりました！お互いの勉強時間が見られます`);
       loadCloudFriends();
       loadCloudFollowers();
@@ -8068,6 +8232,8 @@ setTimeout(async ()=>{
   if(!termsAgreed()){ await askTermsAgreement(); return; }
   if(!(await askToFinishTimer())) maybeSuggestReminder();
 }, 1200);
+// 記念キャラ：これまでの記録で、もう条件を満たしているもの（アップデートの前からの記録も数える）
+setTimeout(checkMilestones, 2500);
 
 
 // ---- PWA: ホーム画面追加バナー ----

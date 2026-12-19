@@ -1,0 +1,51 @@
+{
+  "title": "数III：微積クイズ",
+  "theme": "sunset",
+  "music": "power",
+  "caption": "微積クイズ。何問わかった？コメントで教えて #数学 #数3 #微分積分",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "数III\n**微積クイズ**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "lim(x→0) sin x / x は？",
+      "seconds": 3
+    },
+    {
+      "label": "A1",
+      "text": "**1**",
+      "seconds": 3
+    },
+    {
+      "label": "Q2",
+      "text": "(x eˣ)′ は？",
+      "seconds": 3
+    },
+    {
+      "label": "A2",
+      "text": "**eˣ + x eˣ**",
+      "seconds": 3,
+      "note": "積の微分"
+    },
+    {
+      "label": "Q3",
+      "text": "∫ 1/x dx は？",
+      "seconds": 3
+    },
+    {
+      "label": "A3",
+      "text": "**log|x| + C**",
+      "seconds": 3
+    },
+    {
+      "kind": "title",
+      "text": "3問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

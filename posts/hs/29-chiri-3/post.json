@@ -1,0 +1,42 @@
+{
+  "title": "地理：海岸の地形",
+  "theme": "chalk",
+  "music": "chill",
+  "caption": "海岸の地形。保存して見返そう #地理 #地形",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "海岸の\n**地形**",
+      "seconds": 2
+    },
+    {
+      "label": "リアス海岸",
+      "text": "**谷が沈んでできた**",
+      "seconds": 4,
+      "note": "三陸海岸・志摩半島"
+    },
+    {
+      "label": "フィヨルド",
+      "text": "**氷河がけずった谷**",
+      "seconds": 4,
+      "note": "ノルウェー"
+    },
+    {
+      "label": "砂州",
+      "text": "**砂が対岸までのびる**",
+      "seconds": 4,
+      "note": "天橋立"
+    },
+    {
+      "label": "砂嘴",
+      "text": "**砂がくちばし状に\nのびる**",
+      "seconds": 4,
+      "note": "三保松原"
+    },
+    {
+      "kind": "title",
+      "text": "ここまで\n**わかったら\n1歩前進**",
+      "seconds": 2
+    }
+  ]
+}

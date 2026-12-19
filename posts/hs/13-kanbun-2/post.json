@@ -1,0 +1,59 @@
+{
+  "title": "漢文：再読文字クイズ",
+  "theme": "sunset",
+  "music": "power",
+  "caption": "再読文字クイズ。何問わかった？コメントで教えて #漢文 #再読文字",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "再読文字\n**読める？**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "未",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "A1",
+      "text": "**いまだ〜ず**",
+      "seconds": 3,
+      "note": "まだ〜ない",
+      "size": 100
+    },
+    {
+      "label": "Q2",
+      "text": "将",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "A2",
+      "text": "**まさに〜んとす**",
+      "seconds": 3,
+      "note": "今にも〜しようとする",
+      "size": 100
+    },
+    {
+      "label": "Q3",
+      "text": "当",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "A3",
+      "text": "**まさに〜べし**",
+      "seconds": 3,
+      "note": "当然〜すべきだ",
+      "size": 100
+    },
+    {
+      "kind": "title",
+      "text": "3問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

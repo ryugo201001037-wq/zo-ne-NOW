@@ -1,0 +1,36 @@
+{
+  "title": "数I：よくあるミス",
+  "theme": "chalk",
+  "music": "chill",
+  "caption": "よくあるミス。保存して見返そう #数学 #数1",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "数Iで\n**点を落とす**\nミス 3つ",
+      "seconds": 2
+    },
+    {
+      "label": "ミス1",
+      "text": "×　√(a²) = a\n**○　√(a²) = |a|**",
+      "seconds": 4,
+      "note": "a が負のときに注意"
+    },
+    {
+      "label": "ミス2",
+      "text": "×　(a + b)² = a² + b²\n**○　a² + 2ab + b²**",
+      "seconds": 4,
+      "size": 68
+    },
+    {
+      "label": "ミス3",
+      "text": "不等式で\n**負の数をかけたら\n向きが逆**",
+      "seconds": 4,
+      "note": "−x > 2 → x < −2"
+    },
+    {
+      "kind": "title",
+      "text": "ここまで\n**わかったら\n1歩前進**",
+      "seconds": 2
+    }
+  ]
+}

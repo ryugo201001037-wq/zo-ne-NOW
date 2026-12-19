@@ -1,0 +1,42 @@
+{
+  "title": "化学基礎：イオン化傾向の語呂",
+  "theme": "mint",
+  "music": "chill",
+  "caption": "イオン化傾向の語呂。保存して見返そう #化学基礎 #イオン化傾向 #語呂合わせ",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "イオン化傾向\n**語呂で覚える**",
+      "seconds": 2
+    },
+    {
+      "label": "語呂",
+      "text": "**貸そうかな\nまああてにすな\nひどすぎる借金**",
+      "seconds": 5
+    },
+    {
+      "label": "前半",
+      "text": "**K Ca Na Mg Al Zn Fe**",
+      "seconds": 4,
+      "note": "かそうかな まああてに",
+      "size": 64
+    },
+    {
+      "label": "後半",
+      "text": "**Ni Sn Pb (H₂)\nCu Hg Ag Pt Au**",
+      "seconds": 4,
+      "note": "すな ひどすぎる借金",
+      "size": 60
+    },
+    {
+      "label": "ポイント",
+      "text": "左ほど\n**陽イオンになりやすい**",
+      "seconds": 4
+    },
+    {
+      "kind": "title",
+      "text": "明日の自分に\n**保存しとこ**",
+      "seconds": 2
+    }
+  ]
+}

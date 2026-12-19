@@ -1,0 +1,68 @@
+{
+  "title": "地理：日本の端クイズ",
+  "theme": "sunset",
+  "music": "power",
+  "caption": "日本の端クイズ。何問わかった？コメントで教えて #地理 #日本地理",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "日本の端\n**どこ？**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "最北端",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "A1",
+      "text": "**択捉島**",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "Q2",
+      "text": "最南端",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "A2",
+      "text": "**沖ノ鳥島**",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "Q3",
+      "text": "最東端",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "A3",
+      "text": "**南鳥島**",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "Q4",
+      "text": "最西端",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "A4",
+      "text": "**与那国島**",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "kind": "title",
+      "text": "4問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

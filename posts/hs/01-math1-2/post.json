@@ -1,0 +1,51 @@
+{
+  "title": "数I：計算クイズ",
+  "theme": "sunset",
+  "music": "power",
+  "caption": "計算クイズ。何問わかった？コメントで教えて #数学 #数1",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "数I\n**瞬殺クイズ**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "(x + 2)² を展開",
+      "seconds": 3
+    },
+    {
+      "label": "A1",
+      "text": "**x² + 4x + 4**",
+      "seconds": 3
+    },
+    {
+      "label": "Q2",
+      "text": "x² − 9 を因数分解",
+      "seconds": 3
+    },
+    {
+      "label": "A2",
+      "text": "**(x + 3)(x − 3)**",
+      "seconds": 3
+    },
+    {
+      "label": "Q3",
+      "text": "sin 30° の値",
+      "seconds": 3
+    },
+    {
+      "label": "A3",
+      "text": "**1/2**",
+      "seconds": 3,
+      "note": "cos 60° も 1/2"
+    },
+    {
+      "kind": "title",
+      "text": "3問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

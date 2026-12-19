@@ -1,0 +1,37 @@
+{
+  "title": "数III：微分のミス",
+  "theme": "chalk",
+  "music": "chill",
+  "caption": "微分のミス。保存して見返そう #数学 #数3 #微分",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "数IIIの微分\n**落とし穴**",
+      "seconds": 2
+    },
+    {
+      "label": "合成関数",
+      "text": "×　(sin 2x)′ = cos 2x\n**○　2 cos 2x**",
+      "seconds": 4,
+      "note": "中身の微分をかけ忘れない",
+      "size": 68
+    },
+    {
+      "label": "積の微分",
+      "text": "**(fg)′ = f′g + fg′**",
+      "seconds": 4
+    },
+    {
+      "label": "商の微分",
+      "text": "**(f/g)′ = (f′g − fg′) / g²**",
+      "seconds": 4,
+      "note": "分子は引き算の順番に注意",
+      "size": 64
+    },
+    {
+      "kind": "title",
+      "text": "ここまで\n**わかったら\n1歩前進**",
+      "seconds": 2
+    }
+  ]
+}

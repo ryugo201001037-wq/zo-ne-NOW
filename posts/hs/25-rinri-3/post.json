@@ -1,0 +1,42 @@
+{
+  "title": "倫理：日本の思想",
+  "theme": "chalk",
+  "music": "chill",
+  "caption": "日本の思想。保存して見返そう #倫理 #日本思想",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "日本の思想\n**キーワード**",
+      "seconds": 2
+    },
+    {
+      "label": "聖徳太子",
+      "text": "**和を以て貴しと為す**",
+      "seconds": 4,
+      "note": "十七条憲法"
+    },
+    {
+      "label": "親鸞",
+      "text": "**悪人正機**",
+      "seconds": 4,
+      "note": "浄土真宗"
+    },
+    {
+      "label": "道元",
+      "text": "**只管打坐**",
+      "seconds": 4,
+      "note": "ひたすら座禅する（曹洞宗）"
+    },
+    {
+      "label": "本居宣長",
+      "text": "**もののあはれ**",
+      "seconds": 4,
+      "note": "国学"
+    },
+    {
+      "kind": "title",
+      "text": "ここまで\n**わかったら\n1歩前進**",
+      "seconds": 2
+    }
+  ]
+}

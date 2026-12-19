@@ -1,0 +1,38 @@
+{
+  "title": "物理：電気の公式",
+  "theme": "chalk",
+  "music": "chill",
+  "caption": "電気の公式。保存して見返そう #物理 #電磁気",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "電気の\n**公式**\nまとめ",
+      "seconds": 2
+    },
+    {
+      "label": "オームの法則",
+      "text": "**V = RI**",
+      "seconds": 4
+    },
+    {
+      "label": "電力",
+      "text": "**P = IV**",
+      "seconds": 4
+    },
+    {
+      "label": "コンデンサー",
+      "text": "**Q = CV**",
+      "seconds": 4
+    },
+    {
+      "label": "コンデンサーのエネルギー",
+      "text": "**U = ½CV²**",
+      "seconds": 4
+    },
+    {
+      "kind": "title",
+      "text": "ここまで\n**わかったら\n1歩前進**",
+      "seconds": 2
+    }
+  ]
+}

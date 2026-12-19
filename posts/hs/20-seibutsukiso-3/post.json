@@ -1,0 +1,36 @@
+{
+  "title": "生物基礎：免疫",
+  "theme": "mint",
+  "music": "chill",
+  "caption": "免疫。保存して見返そう #生物基礎 #免疫",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "免疫の\n**しくみ**",
+      "seconds": 2
+    },
+    {
+      "label": "自然免疫",
+      "text": "**食作用**",
+      "seconds": 4,
+      "note": "好中球・マクロファージなどが食べる"
+    },
+    {
+      "label": "体液性免疫",
+      "text": "**B細胞 → 抗体**",
+      "seconds": 4,
+      "note": "抗体が抗原にくっつく"
+    },
+    {
+      "label": "細胞性免疫",
+      "text": "**キラーT細胞**",
+      "seconds": 4,
+      "note": "感染した細胞を直接こわす"
+    },
+    {
+      "kind": "title",
+      "text": "友だちにも\n**シェアしよう**",
+      "seconds": 2
+    }
+  ]
+}

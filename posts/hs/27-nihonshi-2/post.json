@@ -1,0 +1,50 @@
+{
+  "title": "日本史：幕府クイズ",
+  "theme": "sunset",
+  "music": "power",
+  "caption": "幕府クイズ。何問わかった？コメントで教えて #日本史",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "幕府を\n**開いたのは？**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "鎌倉幕府",
+      "seconds": 3
+    },
+    {
+      "label": "A1",
+      "text": "**源頼朝**",
+      "seconds": 3
+    },
+    {
+      "label": "Q2",
+      "text": "室町幕府",
+      "seconds": 3
+    },
+    {
+      "label": "A2",
+      "text": "**足利尊氏**",
+      "seconds": 3
+    },
+    {
+      "label": "Q3",
+      "text": "江戸幕府",
+      "seconds": 3
+    },
+    {
+      "label": "A3",
+      "text": "**徳川家康**",
+      "seconds": 3
+    },
+    {
+      "kind": "title",
+      "text": "3問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "title": "英語長文：主張はどっち？",
+  "theme": "sunset",
+  "music": "power",
+  "caption": "主張はどっち？。何問わかった？コメントで教えて #英語 #長文読解",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "筆者の主張は\n**どっち？**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "Not only A\nbut also B",
+      "seconds": 3
+    },
+    {
+      "label": "A1",
+      "text": "**B**",
+      "seconds": 3,
+      "note": "B のほうが強調される"
+    },
+    {
+      "label": "Q2",
+      "text": "It is true that A,\nbut B",
+      "seconds": 3
+    },
+    {
+      "label": "A2",
+      "text": "**B**",
+      "seconds": 3,
+      "note": "A は譲歩、主張は B"
+    },
+    {
+      "label": "Q3",
+      "text": "A rather than B",
+      "seconds": 3
+    },
+    {
+      "label": "A3",
+      "text": "**A**",
+      "seconds": 3,
+      "note": "B より A"
+    },
+    {
+      "kind": "title",
+      "text": "3問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

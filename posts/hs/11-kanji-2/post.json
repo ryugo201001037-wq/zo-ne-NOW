@@ -1,0 +1,71 @@
+{
+  "title": "漢字：読みクイズ",
+  "theme": "sunset",
+  "music": "power",
+  "caption": "読みクイズ。何問わかった？コメントで教えて #国語 #漢字",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "この漢字\n**読める？**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "脆弱",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "A1",
+      "text": "**ぜいじゃく**",
+      "seconds": 3,
+      "note": "もろくて弱いこと",
+      "size": 100
+    },
+    {
+      "label": "Q2",
+      "text": "会釈",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "A2",
+      "text": "**えしゃく**",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "Q3",
+      "text": "境内",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "A3",
+      "text": "**けいだい**",
+      "seconds": 3,
+      "note": "神社やお寺の敷地",
+      "size": 100
+    },
+    {
+      "label": "Q4",
+      "text": "真摯",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "A4",
+      "text": "**しんし**",
+      "seconds": 3,
+      "note": "まじめでひたむき",
+      "size": 100
+    },
+    {
+      "kind": "title",
+      "text": "4問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

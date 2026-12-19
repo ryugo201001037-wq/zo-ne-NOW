@@ -1,0 +1,51 @@
+{
+  "title": "物理：公式クイズ",
+  "theme": "sunset",
+  "music": "power",
+  "caption": "公式クイズ。何問わかった？コメントで教えて #物理 #波 #単振動",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "物理の公式\n**言える？**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "波の速さ v は？",
+      "seconds": 3
+    },
+    {
+      "label": "A1",
+      "text": "**v = fλ**",
+      "seconds": 3
+    },
+    {
+      "label": "Q2",
+      "text": "ばね振り子の周期は？",
+      "seconds": 3
+    },
+    {
+      "label": "A2",
+      "text": "**T = 2π√(m/k)**",
+      "seconds": 3
+    },
+    {
+      "label": "Q3",
+      "text": "単振り子の周期は？",
+      "seconds": 3
+    },
+    {
+      "label": "A3",
+      "text": "**T = 2π√(l/g)**",
+      "seconds": 3,
+      "note": "おもりの質量によらない"
+    },
+    {
+      "kind": "title",
+      "text": "3問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

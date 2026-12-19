@@ -1,0 +1,42 @@
+{
+  "title": "化学：官能基",
+  "theme": "chalk",
+  "music": "chill",
+  "caption": "官能基。保存して見返そう #化学 #有機化学",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "有機の\n**官能基**\n4つ",
+      "seconds": 2
+    },
+    {
+      "label": "−OH",
+      "text": "**ヒドロキシ基**",
+      "seconds": 4,
+      "note": "アルコール"
+    },
+    {
+      "label": "−CHO",
+      "text": "**ホルミル基**",
+      "seconds": 4,
+      "note": "アルデヒド"
+    },
+    {
+      "label": "−COOH",
+      "text": "**カルボキシ基**",
+      "seconds": 4,
+      "note": "カルボン酸"
+    },
+    {
+      "label": "−NH₂",
+      "text": "**アミノ基**",
+      "seconds": 4,
+      "note": "アミン"
+    },
+    {
+      "kind": "title",
+      "text": "ミスした所は\n**もう一回**",
+      "seconds": 2
+    }
+  ]
+}

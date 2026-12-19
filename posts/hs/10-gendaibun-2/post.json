@@ -1,0 +1,52 @@
+{
+  "title": "現代文：評論キーワード",
+  "theme": "pop",
+  "music": "power",
+  "caption": "評論キーワード。何問わかった？コメントで教えて #国語 #現代文 #評論",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "評論キーワード\n**意味わかる？**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "普遍",
+      "seconds": 3
+    },
+    {
+      "label": "A1",
+      "text": "**すべてに共通すること**",
+      "seconds": 3,
+      "note": "反対は「特殊」"
+    },
+    {
+      "label": "Q2",
+      "text": "恣意的",
+      "seconds": 3
+    },
+    {
+      "label": "A2",
+      "text": "**自分勝手・\n根拠がない**",
+      "seconds": 3
+    },
+    {
+      "label": "Q3",
+      "text": "逆説",
+      "seconds": 3
+    },
+    {
+      "label": "A3",
+      "text": "**矛盾しているようで\n真理をついている**",
+      "seconds": 3,
+      "note": "例：急がば回れ"
+    },
+    {
+      "kind": "title",
+      "text": "3問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

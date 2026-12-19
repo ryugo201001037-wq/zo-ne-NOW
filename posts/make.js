@@ -2,7 +2,7 @@
 //
 // 使い方:  node posts/make.js posts/<投稿のフォルダ>
 //   <投稿のフォルダ>/post.json を読んで、同じフォルダの out/ に
-//   - slide-1.png, slide-2.png ...（写真投稿用。1080x1920・最大20枚）
+//   - slide-1.png, slide-2.png ...（写真投稿用。1080x1920・最大20枚。グラデーションの配色は .jpg）
 //   - video.mp4（動画投稿用。各スライドを順に表示。3分以内）
 //   を作る。書き方は posts/README.md。
 const fs = require('fs');
@@ -18,6 +18,11 @@ const THEMES = {
   dark:  { bg: '#0f1020', fg: '#ffffff', accent: '#ffd23f', sub: '#b8bdd6' },
   light: { bg: '#fffaf0', fg: '#1d1d2c', accent: '#ff5a5f', sub: '#6b6b80' },
   blue:  { bg: '#1e3a8a', fg: '#ffffff', accent: '#7dd3fc', sub: '#c7d2fe' },
+  // bg には CSS のグラデーションも書ける
+  sunset: { bg: 'linear-gradient(160deg,#3b0a57 0%,#a1245f 60%,#f0714b 100%)', fg: '#ffffff', accent: '#ffe066', sub: '#ffd6e0' },
+  chalk: { bg: '#1f3b2d', fg: '#f4f1e8', accent: '#ffe873', sub: '#b9cdbf' },
+  mint:  { bg: '#e6fbf2', fg: '#0f3d2e', accent: '#00996b', sub: '#4f7a6a' },
+  pop:   { bg: 'linear-gradient(160deg,#ff8fb1 0%,#ffb86b 100%)', fg: '#2a1230', accent: '#7a0050', sub: '#5a2a48' },
 };
 
 function escapeHtml(s) {
@@ -33,7 +38,8 @@ function slideHtml(slide, index, total, post) {
   const t = THEMES[slide.theme || post.theme || 'dark'] || THEMES.dark;
   const size = slide.size || (slide.kind === 'title' ? 110 : 76);
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-  html,body{margin:0;width:${W}px;height:${H}px;background:${t.bg};color:${t.fg};
+  html,body{margin:0;width:${W}px;height:${H}px;}
+  body{background:${t.bg};color:${t.fg};
     font-family:"Liberation Sans","Noto Sans CJK JP","Noto Sans JP","IPAGothic","IPAゴシック",sans-serif;}
   /* アプリでは右にボタン・下に説明文が重なるので、そこを空けておく */
   .safe{position:absolute;top:200px;left:90px;right:170px;bottom:460px;
@@ -70,8 +76,11 @@ async function main() {
   const pngs = [];
   for (let i = 0; i < slides.length; i++) {
     await page.setContent(slideHtml(slides[i], i, slides.length, post));
-    const file = path.join(out, `slide-${i + 1}.png`);
-    await page.screenshot({ path: file });
+    // グラデーションの背景は PNG だと1枚1.6MBほどになるので JPEG にする（文字だけの背景は PNG のまま）
+    const t = THEMES[slides[i].theme || post.theme || 'dark'] || THEMES.dark;
+    const jpeg = t.bg.includes('gradient');
+    const file = path.join(out, `slide-${i + 1}.${jpeg ? 'jpg' : 'png'}`);
+    await page.screenshot(jpeg ? { path: file, type: 'jpeg', quality: 90 } : { path: file });
     pngs.push(file);
   }
   await browser.close();

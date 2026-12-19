@@ -1,0 +1,51 @@
+{
+  "title": "数II：瞬殺クイズ",
+  "theme": "sunset",
+  "music": "power",
+  "caption": "瞬殺クイズ。何問わかった？コメントで教えて #数学 #数2",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "数II\n**瞬殺クイズ**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "log₂ 8 は？",
+      "seconds": 3
+    },
+    {
+      "label": "A1",
+      "text": "**3**",
+      "seconds": 3,
+      "note": "2³ = 8"
+    },
+    {
+      "label": "Q2",
+      "text": "sin²θ + cos²θ は？",
+      "seconds": 3
+    },
+    {
+      "label": "A2",
+      "text": "**1**",
+      "seconds": 3
+    },
+    {
+      "label": "Q3",
+      "text": "x³ を微分すると？",
+      "seconds": 3
+    },
+    {
+      "label": "A3",
+      "text": "**3x²**",
+      "seconds": 3
+    },
+    {
+      "kind": "title",
+      "text": "3問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

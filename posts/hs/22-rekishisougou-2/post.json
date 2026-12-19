@@ -1,0 +1,50 @@
+{
+  "title": "歴史総合：年号クイズ",
+  "theme": "pop",
+  "music": "power",
+  "caption": "年号クイズ。何問わかった？コメントで教えて #歴史総合 #歴史 #年号",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "何年の\n**できごと？**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "アメリカ独立宣言",
+      "seconds": 3
+    },
+    {
+      "label": "A1",
+      "text": "**1776年**",
+      "seconds": 3
+    },
+    {
+      "label": "Q2",
+      "text": "フランス革命",
+      "seconds": 3
+    },
+    {
+      "label": "A2",
+      "text": "**1789年**",
+      "seconds": 3
+    },
+    {
+      "label": "Q3",
+      "text": "明治改元",
+      "seconds": 3
+    },
+    {
+      "label": "A3",
+      "text": "**1868年**",
+      "seconds": 3
+    },
+    {
+      "kind": "title",
+      "text": "3問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

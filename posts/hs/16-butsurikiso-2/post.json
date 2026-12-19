@@ -1,0 +1,51 @@
+{
+  "title": "物理基礎：クイズ",
+  "theme": "pop",
+  "music": "power",
+  "caption": "クイズ。何問わかった？コメントで教えて #物理基礎 #物理",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "物理基礎\n**クイズ**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "時速 36 km は\n秒速何 m？",
+      "seconds": 3
+    },
+    {
+      "label": "A1",
+      "text": "**10 m/s**",
+      "seconds": 3,
+      "note": "36000 ÷ 3600"
+    },
+    {
+      "label": "Q2",
+      "text": "重力加速度 g は？",
+      "seconds": 3
+    },
+    {
+      "label": "A2",
+      "text": "**9.8 m/s²**",
+      "seconds": 3
+    },
+    {
+      "label": "Q3",
+      "text": "運動方程式は？",
+      "seconds": 3
+    },
+    {
+      "label": "A3",
+      "text": "**ma = F**",
+      "seconds": 3
+    },
+    {
+      "kind": "title",
+      "text": "3問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

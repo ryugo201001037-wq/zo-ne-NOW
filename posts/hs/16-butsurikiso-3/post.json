@@ -1,0 +1,40 @@
+{
+  "title": "物理基礎：エネルギーの公式",
+  "theme": "mint",
+  "music": "chill",
+  "caption": "エネルギーの公式。保存して見返そう #物理基礎 #エネルギー",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "エネルギーの\n**公式**\nまとめ",
+      "seconds": 2
+    },
+    {
+      "label": "仕事",
+      "text": "**W = Fx**",
+      "seconds": 4,
+      "note": "力の向きに動いた距離"
+    },
+    {
+      "label": "運動エネルギー",
+      "text": "**K = ½mv²**",
+      "seconds": 4
+    },
+    {
+      "label": "位置エネルギー",
+      "text": "**U = mgh**",
+      "seconds": 4
+    },
+    {
+      "label": "力学的エネルギー保存",
+      "text": "**½mv² + mgh = 一定**",
+      "seconds": 4,
+      "note": "摩擦などがないとき"
+    },
+    {
+      "kind": "title",
+      "text": "友だちにも\n**シェアしよう**",
+      "seconds": 2
+    }
+  ]
+}

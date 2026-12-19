@@ -1,0 +1,34 @@
+{
+  "title": "英単語：つづりが似ている単語",
+  "theme": "chalk",
+  "music": "chill",
+  "caption": "つづりが似ている単語。保存して見返そう #英語 #英単語 #スペル",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "つづりが\n**似てる**\n英単語",
+      "seconds": 2
+    },
+    {
+      "label": "lose / loose",
+      "text": "**lose**：失う\n**loose**：ゆるい",
+      "seconds": 4
+    },
+    {
+      "label": "quite / quiet",
+      "text": "**quite**：かなり\n**quiet**：静かな",
+      "seconds": 4
+    },
+    {
+      "label": "desert / dessert",
+      "text": "**desert**：砂漠\n**dessert**：デザート",
+      "seconds": 4,
+      "note": "s が2つのほうが甘い"
+    },
+    {
+      "kind": "title",
+      "text": "ミスした所は\n**もう一回**",
+      "seconds": 2
+    }
+  ]
+}

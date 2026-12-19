@@ -1,0 +1,39 @@
+{
+  "title": "生物：植物ホルモン",
+  "theme": "chalk",
+  "music": "chill",
+  "caption": "植物ホルモン。保存して見返そう #生物 #植物ホルモン",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "植物ホルモン\n**4つ**",
+      "seconds": 2
+    },
+    {
+      "label": "オーキシン",
+      "text": "**成長・屈性**",
+      "seconds": 4,
+      "note": "光の反対側に移動する"
+    },
+    {
+      "label": "ジベレリン",
+      "text": "**茎の伸長・発芽**",
+      "seconds": 4
+    },
+    {
+      "label": "アブシシン酸",
+      "text": "**気孔を閉じる・休眠**",
+      "seconds": 4
+    },
+    {
+      "label": "エチレン",
+      "text": "**果実の成熟**",
+      "seconds": 4
+    },
+    {
+      "kind": "title",
+      "text": "ここまで\n**わかったら\n1歩前進**",
+      "seconds": 2
+    }
+  ]
+}

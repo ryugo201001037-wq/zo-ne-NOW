@@ -1,0 +1,40 @@
+{
+  "title": "数B：Σの公式とミス",
+  "theme": "mint",
+  "music": "chill",
+  "caption": "Σの公式とミス。保存して見返そう #数学 #数B #シグマ",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "Σ の公式\n**まとめ**",
+      "seconds": 2
+    },
+    {
+      "label": "Σ1",
+      "text": "**Σ1 = n**",
+      "seconds": 4,
+      "note": "1 ではなく n"
+    },
+    {
+      "label": "Σk",
+      "text": "**Σk = n(n+1)/2**",
+      "seconds": 4
+    },
+    {
+      "label": "Σk²",
+      "text": "**Σk² = n(n+1)(2n+1)/6**",
+      "seconds": 4,
+      "size": 64
+    },
+    {
+      "label": "ミス",
+      "text": "等比数列の一般項は\n×　a·rⁿ\n**○　a·rⁿ⁻¹**",
+      "seconds": 4
+    },
+    {
+      "kind": "title",
+      "text": "友だちにも\n**シェアしよう**",
+      "seconds": 2
+    }
+  ]
+}

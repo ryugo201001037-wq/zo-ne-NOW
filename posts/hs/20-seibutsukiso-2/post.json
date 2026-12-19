@@ -1,0 +1,51 @@
+{
+  "title": "生物基礎：ホルモンクイズ",
+  "theme": "pop",
+  "music": "power",
+  "caption": "ホルモンクイズ。何問わかった？コメントで教えて #生物基礎 #ホルモン",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "ホルモン\n**クイズ**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "血糖値を下げる\nホルモンは？",
+      "seconds": 3
+    },
+    {
+      "label": "A1",
+      "text": "**インスリン**",
+      "seconds": 3,
+      "note": "すい臓から出る"
+    },
+    {
+      "label": "Q2",
+      "text": "血糖値を上げる\nホルモンは？",
+      "seconds": 3
+    },
+    {
+      "label": "A2",
+      "text": "**グルカゴン・\nアドレナリンなど**",
+      "seconds": 3
+    },
+    {
+      "label": "Q3",
+      "text": "自律神経・ホルモンの\n中枢は？",
+      "seconds": 3
+    },
+    {
+      "label": "A3",
+      "text": "**間脳の視床下部**",
+      "seconds": 3
+    },
+    {
+      "kind": "title",
+      "text": "3問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

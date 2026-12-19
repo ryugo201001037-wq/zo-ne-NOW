@@ -1,0 +1,34 @@
+{
+  "title": "数II：よくあるミス",
+  "theme": "chalk",
+  "music": "chill",
+  "caption": "よくあるミス。保存して見返そう #数学 #数2 #指数対数",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "数IIの\n**計算ミス**\nあるある",
+      "seconds": 2
+    },
+    {
+      "label": "ミス1",
+      "text": "×　log(a + b)\n＝ log a + log b\n**○　log ab ＝ log a + log b**",
+      "seconds": 4,
+      "size": 64
+    },
+    {
+      "label": "ミス2",
+      "text": "×　(aᵐ)ⁿ = aᵐ⁺ⁿ\n**○　(aᵐ)ⁿ = aᵐⁿ**",
+      "seconds": 4
+    },
+    {
+      "label": "ミス3",
+      "text": "不定積分は\n**＋C を忘れない**",
+      "seconds": 4
+    },
+    {
+      "kind": "title",
+      "text": "ミスした所は\n**もう一回**",
+      "seconds": 2
+    }
+  ]
+}

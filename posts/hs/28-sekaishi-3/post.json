@@ -1,0 +1,38 @@
+{
+  "title": "世界史：中国王朝の順番",
+  "theme": "mint",
+  "music": "chill",
+  "caption": "中国王朝の順番。保存して見返そう #世界史 #中国史",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "中国の王朝\n**順番で言える？**",
+      "seconds": 2
+    },
+    {
+      "label": "古代",
+      "text": "**殷 → 周 → 秦 → 漢**",
+      "seconds": 4
+    },
+    {
+      "label": "分裂の時代",
+      "text": "**三国 → 晋 → 南北朝**",
+      "seconds": 4
+    },
+    {
+      "label": "統一",
+      "text": "**隋 → 唐 → 五代**",
+      "seconds": 4
+    },
+    {
+      "label": "その後",
+      "text": "**宋 → 元 → 明 → 清**",
+      "seconds": 4
+    },
+    {
+      "kind": "title",
+      "text": "友だちにも\n**シェアしよう**",
+      "seconds": 2
+    }
+  ]
+}

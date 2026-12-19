@@ -8,7 +8,7 @@ posts/
   _template/post.json      書き方の見本（コピーして使う）
   2026-12-19-sample/       見本の投稿
     post.json              中身（文字・秒数）
-    out/slide-1.png ...    写真投稿用（1080x1920）
+    out/slide-1.png ...    写真投稿用（1080x1920。グラデーションの配色は .jpg）
     out/video.mp4          動画投稿用
 ```
 
@@ -28,7 +28,7 @@ node posts/make.js posts/2026-12-19-sample
 
 | 項目 | 意味 |
 | --- | --- |
-| `theme` | 色。`dark` / `light` / `blue`（スライドごとにも指定できる） |
+| `theme` | 色。`dark` / `light` / `blue` / `sunset` / `chalk` / `mint` / `pop`（スライドごとにも指定できる） |
 | `seconds` | 動画で1枚を出す秒数（既定3秒）。スライドごとにも指定できる |
 | `music` | 動画の音楽。`"chill"`（落ち着いた曲・書かなければこれ）/ `"power"`（ノリのいい曲）/ ファイルのパス / `false`（無音）。曲は `music/` にあるゾーンNOWのオリジナル曲 |
 | `video` | `false` にすると画像だけ作る |

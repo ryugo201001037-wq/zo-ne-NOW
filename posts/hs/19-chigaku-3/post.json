@@ -1,0 +1,36 @@
+{
+  "title": "地学：ケプラーの法則",
+  "theme": "chalk",
+  "music": "chill",
+  "caption": "ケプラーの法則。保存して見返そう #地学 #物理 #ケプラーの法則",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "ケプラーの\n**3法則**",
+      "seconds": 2
+    },
+    {
+      "label": "第1法則",
+      "text": "惑星は\n**だ円軌道**を回る",
+      "seconds": 4,
+      "note": "太陽はだ円の焦点のひとつ"
+    },
+    {
+      "label": "第2法則",
+      "text": "**面積速度一定**",
+      "seconds": 4,
+      "note": "太陽に近いほど速い"
+    },
+    {
+      "label": "第3法則",
+      "text": "**T² ∝ a³**",
+      "seconds": 4,
+      "note": "T：公転周期　a：半長径"
+    },
+    {
+      "kind": "title",
+      "text": "ミスした所は\n**もう一回**",
+      "seconds": 2
+    }
+  ]
+}

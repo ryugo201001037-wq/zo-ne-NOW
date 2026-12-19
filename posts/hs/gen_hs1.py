@@ -1,5 +1,5 @@
 import json, os
-BASE = '/home/user/zo-ne-NOW/posts/hs'
+BASE = os.path.dirname(os.path.abspath(__file__))
 def title(text, note=None, s=2, size=None):
     d = {"kind": "title", "text": text, "seconds": s}
     if note: d["note"] = note

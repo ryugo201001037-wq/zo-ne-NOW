@@ -1,0 +1,53 @@
+{
+  "title": "数C：ベクトル・複素数クイズ",
+  "theme": "pop",
+  "music": "power",
+  "caption": "ベクトル・複素数クイズ。何問わかった？コメントで教えて #数学 #数C #ベクトル",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "数C\n**クイズ**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "a = (3, 4) の大きさは？",
+      "seconds": 3
+    },
+    {
+      "label": "A1",
+      "text": "**5**",
+      "seconds": 3,
+      "note": "√(9 + 16)"
+    },
+    {
+      "label": "Q2",
+      "text": "(1, 2)・(3, −1) は？",
+      "seconds": 3
+    },
+    {
+      "label": "A2",
+      "text": "**1**",
+      "seconds": 3,
+      "note": "3 − 2"
+    },
+    {
+      "label": "Q3",
+      "text": "i² は？",
+      "seconds": 3
+    },
+    {
+      "label": "A3",
+      "text": "**−1**",
+      "seconds": 3,
+      "note": "i は虚数単位"
+    },
+    {
+      "kind": "title",
+      "text": "3問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "title": "化学：炎色反応クイズ",
+  "theme": "sunset",
+  "music": "power",
+  "caption": "炎色反応クイズ。何問わかった？コメントで教えて #化学 #炎色反応",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "炎色反応\n**何色？**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "Na",
+      "seconds": 3,
+      "size": 110
+    },
+    {
+      "label": "A1",
+      "text": "**黄**",
+      "seconds": 3,
+      "size": 110
+    },
+    {
+      "label": "Q2",
+      "text": "Cu",
+      "seconds": 3,
+      "size": 110
+    },
+    {
+      "label": "A2",
+      "text": "**青緑**",
+      "seconds": 3,
+      "size": 110
+    },
+    {
+      "label": "Q3",
+      "text": "K",
+      "seconds": 3,
+      "size": 110
+    },
+    {
+      "label": "A3",
+      "text": "**赤紫**",
+      "seconds": 3,
+      "size": 110
+    },
+    {
+      "kind": "title",
+      "text": "3問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "title": "数C：ベクトルのミス",
+  "theme": "mint",
+  "music": "chill",
+  "caption": "ベクトルのミス。保存して見返そう #数学 #数C #ベクトル",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "ベクトルで\n**やりがち**\nなミス",
+      "seconds": 2
+    },
+    {
+      "label": "ミス1",
+      "text": "×　|a + b| = |a| + |b|\n**○　2乗して展開**",
+      "seconds": 4,
+      "note": "|a + b|² = |a|² + 2a・b + |b|²",
+      "size": 68
+    },
+    {
+      "label": "ミス2",
+      "text": "内積の答えは\n**ベクトルではなく数**",
+      "seconds": 4
+    },
+    {
+      "label": "垂直と平行",
+      "text": "垂直：**a・b = 0**\n平行：**a = kb**",
+      "seconds": 4
+    },
+    {
+      "kind": "title",
+      "text": "明日の自分に\n**保存しとこ**",
+      "seconds": 2
+    }
+  ]
+}

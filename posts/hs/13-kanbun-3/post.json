@@ -1,0 +1,39 @@
+{
+  "title": "漢文：句法まとめ",
+  "theme": "chalk",
+  "music": "chill",
+  "caption": "句法まとめ。保存して見返そう #漢文 #句法",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "漢文の\n**句法**\nまとめ",
+      "seconds": 2
+    },
+    {
+      "label": "否定",
+      "text": "**不〜**\n〜ず",
+      "seconds": 4
+    },
+    {
+      "label": "受身",
+      "text": "**為A所B**\nAのBする所と為る",
+      "seconds": 4
+    },
+    {
+      "label": "使役",
+      "text": "**使A〜**\nAをして〜しむ",
+      "seconds": 4
+    },
+    {
+      "label": "比況",
+      "text": "**猶〜**\nなほ〜のごとし",
+      "seconds": 4,
+      "note": "再読文字のひとつ"
+    },
+    {
+      "kind": "title",
+      "text": "ここまで\n**わかったら\n1歩前進**",
+      "seconds": 2
+    }
+  ]
+}

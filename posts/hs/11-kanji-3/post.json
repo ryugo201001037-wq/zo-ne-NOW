@@ -1,0 +1,39 @@
+{
+  "title": "漢字：書きまちがい",
+  "theme": "chalk",
+  "music": "chill",
+  "caption": "書きまちがい。保存して見返そう #国語 #漢字",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "書きまちがい\n**あるある**",
+      "seconds": 2
+    },
+    {
+      "label": "1",
+      "text": "× 完壁\n**○ 完璧**",
+      "seconds": 4,
+      "note": "下は「土」ではなく「玉」"
+    },
+    {
+      "label": "2",
+      "text": "× 専問\n**○ 専門**",
+      "seconds": 4
+    },
+    {
+      "label": "3",
+      "text": "× 危機一発\n**○ 危機一髪**",
+      "seconds": 4
+    },
+    {
+      "label": "4",
+      "text": "× 絶対絶命\n**○ 絶体絶命**",
+      "seconds": 4
+    },
+    {
+      "kind": "title",
+      "text": "ミスした所は\n**もう一回**",
+      "seconds": 2
+    }
+  ]
+}

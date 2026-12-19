@@ -1,0 +1,42 @@
+{
+  "title": "英文法：よくあるミス",
+  "theme": "mint",
+  "music": "chill",
+  "caption": "よくあるミス。保存して見返そう #英語 #英文法",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "英作文で\n**減点される**\nミス",
+      "seconds": 2
+    },
+    {
+      "label": "ミス1",
+      "text": "× I have seen it yesterday.\n**○ I saw it yesterday.**",
+      "seconds": 4,
+      "note": "過去の時を表す語と現在完了はいっしょに使えない",
+      "size": 58
+    },
+    {
+      "label": "ミス2",
+      "text": "× discuss about it\n**○ discuss it**",
+      "seconds": 4,
+      "note": "discuss は前置詞いらない"
+    },
+    {
+      "label": "ミス3",
+      "text": "× marry with her\n**○ marry her**",
+      "seconds": 4
+    },
+    {
+      "label": "ミス4",
+      "text": "× enter into the room\n**○ enter the room**",
+      "seconds": 4,
+      "size": 64
+    },
+    {
+      "kind": "title",
+      "text": "友だちにも\n**シェアしよう**",
+      "seconds": 2
+    }
+  ]
+}

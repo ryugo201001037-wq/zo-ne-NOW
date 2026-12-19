@@ -1,0 +1,51 @@
+{
+  "title": "生物：代謝クイズ",
+  "theme": "sunset",
+  "music": "power",
+  "caption": "代謝クイズ。何問わかった？コメントで教えて #生物 #光合成 #呼吸",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "代謝\n**クイズ**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "光合成の場所は？",
+      "seconds": 3
+    },
+    {
+      "label": "A1",
+      "text": "**葉緑体**",
+      "seconds": 3
+    },
+    {
+      "label": "Q2",
+      "text": "呼吸が行われる\n細胞小器官は？",
+      "seconds": 3
+    },
+    {
+      "label": "A2",
+      "text": "**ミトコンドリア**",
+      "seconds": 3,
+      "note": "最初の解糖系は細胞質基質"
+    },
+    {
+      "label": "Q3",
+      "text": "ATP を一番多く\nつくる段階は？",
+      "seconds": 3
+    },
+    {
+      "label": "A3",
+      "text": "**電子伝達系**",
+      "seconds": 3
+    },
+    {
+      "kind": "title",
+      "text": "3問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "title": "日本史：明治の改革",
+  "theme": "chalk",
+  "music": "chill",
+  "caption": "明治の改革。保存して見返そう #日本史 #明治時代",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "明治の改革\n**年表**",
+      "seconds": 2
+    },
+    {
+      "label": "1871年",
+      "text": "**廃藩置県**",
+      "seconds": 4
+    },
+    {
+      "label": "1872年",
+      "text": "**学制**",
+      "seconds": 4
+    },
+    {
+      "label": "1873年",
+      "text": "**地租改正・徴兵令**",
+      "seconds": 4
+    },
+    {
+      "label": "1889年",
+      "text": "**大日本帝国憲法**\n発布",
+      "seconds": 4
+    },
+    {
+      "kind": "title",
+      "text": "ミスした所は\n**もう一回**",
+      "seconds": 2
+    }
+  ]
+}

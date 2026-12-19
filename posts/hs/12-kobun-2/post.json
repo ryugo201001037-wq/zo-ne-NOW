@@ -1,0 +1,50 @@
+{
+  "title": "古文：古語クイズ",
+  "theme": "pop",
+  "music": "power",
+  "caption": "古語クイズ。何問わかった？コメントで教えて #古文 #古語",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "この古語\n**意味わかる？**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "をかし",
+      "seconds": 3
+    },
+    {
+      "label": "A1",
+      "text": "**趣がある**",
+      "seconds": 3
+    },
+    {
+      "label": "Q2",
+      "text": "あはれ",
+      "seconds": 3
+    },
+    {
+      "label": "A2",
+      "text": "**しみじみとした趣**",
+      "seconds": 3
+    },
+    {
+      "label": "Q3",
+      "text": "やがて",
+      "seconds": 3
+    },
+    {
+      "label": "A3",
+      "text": "**そのまま・すぐに**",
+      "seconds": 3
+    },
+    {
+      "kind": "title",
+      "text": "3問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

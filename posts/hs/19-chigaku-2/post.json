@@ -1,0 +1,51 @@
+{
+  "title": "地学：宇宙クイズ",
+  "theme": "sunset",
+  "music": "power",
+  "caption": "宇宙クイズ。何問わかった？コメントで教えて #地学 #宇宙 #太陽",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "宇宙の数字\n**クイズ**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "太陽の表面温度は？",
+      "seconds": 3
+    },
+    {
+      "label": "A1",
+      "text": "**約 5800 K**",
+      "seconds": 3
+    },
+    {
+      "label": "Q2",
+      "text": "地球から太陽まで",
+      "seconds": 3
+    },
+    {
+      "label": "A2",
+      "text": "**約 1億5000万 km**",
+      "seconds": 3,
+      "note": "＝1天文単位"
+    },
+    {
+      "label": "Q3",
+      "text": "太陽の光が\n地球に届くまで",
+      "seconds": 3
+    },
+    {
+      "label": "A3",
+      "text": "**約 8分20秒**",
+      "seconds": 3
+    },
+    {
+      "kind": "title",
+      "text": "3問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

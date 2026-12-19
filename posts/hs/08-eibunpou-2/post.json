@@ -1,0 +1,59 @@
+{
+  "title": "英文法：穴うめクイズ",
+  "theme": "pop",
+  "music": "power",
+  "caption": "穴うめクイズ。何問わかった？コメントで教えて #英語 #英文法",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "英文法\n**穴うめクイズ**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "This is the book\n(   ) I bought.",
+      "seconds": 3,
+      "size": 70
+    },
+    {
+      "label": "A1",
+      "text": "**which / that**",
+      "seconds": 3,
+      "note": "目的格の関係代名詞",
+      "size": 70
+    },
+    {
+      "label": "Q2",
+      "text": "I'm looking forward\nto (see / seeing) you.",
+      "seconds": 3,
+      "size": 70
+    },
+    {
+      "label": "A2",
+      "text": "**seeing**",
+      "seconds": 3,
+      "note": "to のあとは動名詞",
+      "size": 70
+    },
+    {
+      "label": "Q3",
+      "text": "He has lived here\n(for / since) 2020.",
+      "seconds": 3,
+      "size": 70
+    },
+    {
+      "label": "A3",
+      "text": "**since**",
+      "seconds": 3,
+      "note": "起点は since、期間は for",
+      "size": 70
+    },
+    {
+      "kind": "title",
+      "text": "3問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

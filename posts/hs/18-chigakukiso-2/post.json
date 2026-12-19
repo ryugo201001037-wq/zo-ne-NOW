@@ -1,0 +1,52 @@
+{
+  "title": "地学基礎：地震クイズ",
+  "theme": "pop",
+  "music": "power",
+  "caption": "地震クイズ。何問わかった？コメントで教えて #地学基礎 #地震",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "地震\n**クイズ**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "先に届くのは\nP波？S波？",
+      "seconds": 3
+    },
+    {
+      "label": "A1",
+      "text": "**P波**",
+      "seconds": 3,
+      "note": "P波が小さなゆれ、S波が大きなゆれ"
+    },
+    {
+      "label": "Q2",
+      "text": "震度は何段階？",
+      "seconds": 3
+    },
+    {
+      "label": "A2",
+      "text": "**10段階**",
+      "seconds": 3,
+      "note": "0〜4, 5弱, 5強, 6弱, 6強, 7"
+    },
+    {
+      "label": "Q3",
+      "text": "マグニチュードが\n1 上がると\nエネルギーは？",
+      "seconds": 3
+    },
+    {
+      "label": "A3",
+      "text": "**約32倍**",
+      "seconds": 3
+    },
+    {
+      "kind": "title",
+      "text": "3問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

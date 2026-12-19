@@ -1,0 +1,52 @@
+{
+  "title": "情報：進数クイズ",
+  "theme": "pop",
+  "music": "power",
+  "caption": "進数クイズ。何問わかった？コメントで教えて #情報 #2進数",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "進数\n**クイズ**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "2進数 1010 は\n10進数で？",
+      "seconds": 3
+    },
+    {
+      "label": "A1",
+      "text": "**10**",
+      "seconds": 3,
+      "note": "8 + 2"
+    },
+    {
+      "label": "Q2",
+      "text": "10進数 6 は\n2進数で？",
+      "seconds": 3
+    },
+    {
+      "label": "A2",
+      "text": "**110**",
+      "seconds": 3,
+      "note": "4 + 2"
+    },
+    {
+      "label": "Q3",
+      "text": "16進数 F は\n10進数で？",
+      "seconds": 3
+    },
+    {
+      "label": "A3",
+      "text": "**15**",
+      "seconds": 3
+    },
+    {
+      "kind": "title",
+      "text": "3問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

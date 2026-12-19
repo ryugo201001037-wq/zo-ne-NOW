@@ -1,0 +1,53 @@
+{
+  "title": "化学基礎：式量クイズ",
+  "theme": "pop",
+  "music": "power",
+  "caption": "式量クイズ。何問わかった？コメントで教えて #化学基礎 #化学",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "分子量\n**クイズ**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "H₂O の分子量は？",
+      "seconds": 3
+    },
+    {
+      "label": "A1",
+      "text": "**18**",
+      "seconds": 3,
+      "note": "H=1, O=16"
+    },
+    {
+      "label": "Q2",
+      "text": "CO₂ の分子量は？",
+      "seconds": 3
+    },
+    {
+      "label": "A2",
+      "text": "**44**",
+      "seconds": 3,
+      "note": "C=12, O=16"
+    },
+    {
+      "label": "Q3",
+      "text": "NaCl の式量は？",
+      "seconds": 3
+    },
+    {
+      "label": "A3",
+      "text": "**58.5**",
+      "seconds": 3,
+      "note": "Na=23, Cl=35.5"
+    },
+    {
+      "kind": "title",
+      "text": "3問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

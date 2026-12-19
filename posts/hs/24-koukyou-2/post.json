@@ -1,0 +1,52 @@
+{
+  "title": "公共：数字クイズ",
+  "theme": "pop",
+  "music": "power",
+  "caption": "数字クイズ。何問わかった？コメントで教えて #公共 #選挙",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "公共の数字\n**クイズ**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "選挙権は何歳から？",
+      "seconds": 3
+    },
+    {
+      "label": "A1",
+      "text": "**18歳**",
+      "seconds": 3
+    },
+    {
+      "label": "Q2",
+      "text": "成年年齢は？",
+      "seconds": 3
+    },
+    {
+      "label": "A2",
+      "text": "**18歳**",
+      "seconds": 3,
+      "note": "2022年から"
+    },
+    {
+      "label": "Q3",
+      "text": "衆議院議員の任期は？",
+      "seconds": 3
+    },
+    {
+      "label": "A3",
+      "text": "**4年**",
+      "seconds": 3,
+      "note": "参議院は6年"
+    },
+    {
+      "kind": "title",
+      "text": "3問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

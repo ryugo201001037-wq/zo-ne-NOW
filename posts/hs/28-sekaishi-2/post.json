@@ -1,0 +1,51 @@
+{
+  "title": "世界史：近世クイズ",
+  "theme": "pop",
+  "music": "power",
+  "caption": "近世クイズ。何問わかった？コメントで教えて #世界史",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "世界史\n**クイズ**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "ルネサンスが\n始まった国は？",
+      "seconds": 3
+    },
+    {
+      "label": "A1",
+      "text": "**イタリア**",
+      "seconds": 3
+    },
+    {
+      "label": "Q2",
+      "text": "宗教改革を\n始めたのは？",
+      "seconds": 3
+    },
+    {
+      "label": "A2",
+      "text": "**ルター**",
+      "seconds": 3,
+      "note": "1517年"
+    },
+    {
+      "label": "Q3",
+      "text": "インド航路を\n開いたのは？",
+      "seconds": 3
+    },
+    {
+      "label": "A3",
+      "text": "**ヴァスコ・ダ・ガマ**",
+      "seconds": 3
+    },
+    {
+      "kind": "title",
+      "text": "3問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

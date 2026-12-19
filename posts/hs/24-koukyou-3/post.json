@@ -1,0 +1,48 @@
+{
+  "title": "公共：基本的人権",
+  "theme": "mint",
+  "music": "chill",
+  "caption": "基本的人権。保存して見返そう #公共 #人権 #日本国憲法",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "基本的人権\n**5つの種類**",
+      "seconds": 2
+    },
+    {
+      "label": "1",
+      "text": "**自由権**",
+      "seconds": 4,
+      "note": "表現の自由など"
+    },
+    {
+      "label": "2",
+      "text": "**平等権**",
+      "seconds": 4,
+      "note": "法の下の平等"
+    },
+    {
+      "label": "3",
+      "text": "**社会権**",
+      "seconds": 4,
+      "note": "生存権（第25条）など"
+    },
+    {
+      "label": "4",
+      "text": "**参政権**",
+      "seconds": 4,
+      "note": "選挙権など"
+    },
+    {
+      "label": "5",
+      "text": "**請求権**",
+      "seconds": 4,
+      "note": "裁判を受ける権利など"
+    },
+    {
+      "kind": "title",
+      "text": "友だちにも\n**シェアしよう**",
+      "seconds": 2
+    }
+  ]
+}

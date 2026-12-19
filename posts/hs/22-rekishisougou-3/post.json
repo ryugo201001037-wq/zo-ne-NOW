@@ -1,0 +1,40 @@
+{
+  "title": "歴史総合：冷戦",
+  "theme": "mint",
+  "music": "chill",
+  "caption": "冷戦。保存して見返そう #歴史総合 #冷戦",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "冷戦の流れ\n**4つの年**",
+      "seconds": 2
+    },
+    {
+      "label": "1962年",
+      "text": "**キューバ危機**",
+      "seconds": 4,
+      "note": "核戦争の一歩手前"
+    },
+    {
+      "label": "1989年",
+      "text": "**ベルリンの壁崩壊**",
+      "seconds": 4,
+      "note": "マルタ会談で冷戦終結を宣言"
+    },
+    {
+      "label": "1990年",
+      "text": "**東西ドイツ統一**",
+      "seconds": 4
+    },
+    {
+      "label": "1991年",
+      "text": "**ソ連解体**",
+      "seconds": 4
+    },
+    {
+      "kind": "title",
+      "text": "明日の自分に\n**保存しとこ**",
+      "seconds": 2
+    }
+  ]
+}

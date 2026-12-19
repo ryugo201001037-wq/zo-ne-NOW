@@ -1,0 +1,33 @@
+{
+  "title": "情報：論理回路",
+  "theme": "mint",
+  "music": "chill",
+  "caption": "論理回路。保存して見返そう #情報 #論理回路",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "論理回路\n**3つだけ**",
+      "seconds": 2
+    },
+    {
+      "label": "AND（論理積）",
+      "text": "**両方 1 のとき 1**",
+      "seconds": 4
+    },
+    {
+      "label": "OR（論理和）",
+      "text": "**どちらか 1 なら 1**",
+      "seconds": 4
+    },
+    {
+      "label": "NOT（否定）",
+      "text": "**0 と 1 を逆にする**",
+      "seconds": 4
+    },
+    {
+      "kind": "title",
+      "text": "明日の自分に\n**保存しとこ**",
+      "seconds": 2
+    }
+  ]
+}

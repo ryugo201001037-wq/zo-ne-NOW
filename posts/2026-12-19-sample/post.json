@@ -1,0 +1,12 @@
+{
+  "title": "見本：間違えやすい英単語",
+  "theme": "dark",
+  "seconds": 3,
+  "slides": [
+    { "kind": "title", "text": "テストで\n**間違えやすい**\n英単語 3選", "note": "保存して復習しよう", "seconds": 2 },
+    { "label": "1", "text": "**affect**（動詞）\n＝影響する\n\n**effect**（名詞）\n＝影響・効果", "note": "a は動詞、e は名詞と覚える" },
+    { "label": "2", "text": "**advise**（動詞）\n＝助言する\n\n**advice**（名詞）\n＝助言", "note": "advice は数えられない名詞" },
+    { "label": "3", "text": "**borrow**\n＝借りる\n\n**lend**\n＝貸す", "note": "lend A B ＝ AにBを貸す" },
+    { "kind": "title", "text": "全部わかった？\n**コメントで\n点数を教えて**", "seconds": 3 }
+  ]
+}

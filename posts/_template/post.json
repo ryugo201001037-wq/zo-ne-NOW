@@ -1,0 +1,10 @@
+{
+  "title": "投稿のメモ（アプリには出ない）",
+  "theme": "dark",
+  "seconds": 3,
+  "slides": [
+    { "kind": "title", "text": "タイトル\n**強調したい言葉**", "note": "サブタイトル" },
+    { "label": "1", "text": "本文。**ここ**は色が変わる", "note": "補足" },
+    { "text": "まとめ", "seconds": 4 }
+  ]
+}

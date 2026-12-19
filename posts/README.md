@@ -30,7 +30,7 @@ node posts/make.js posts/2026-12-19-sample
 | --- | --- |
 | `theme` | 色。`dark` / `light` / `blue`（スライドごとにも指定できる） |
 | `seconds` | 動画で1枚を出す秒数（既定3秒）。スライドごとにも指定できる |
-| `music` | 付ける音楽のファイル（音声か動画。フォルダからの相対パス）。なければ無音 |
+| `music` | 動画の音楽。`"chill"`（落ち着いた曲・書かなければこれ）/ `"power"`（ノリのいい曲）/ ファイルのパス / `false`（無音）。曲は `music/` にあるゾーンNOWのオリジナル曲 |
 | `video` | `false` にすると画像だけ作る |
 | `caption` | 投稿の説明文。`out/caption.txt` に書き出す（コピーして貼る） |
 | `slides[].kind` | `title` にすると文字が大きくなる |

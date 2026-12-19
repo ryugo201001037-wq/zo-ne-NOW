@@ -92,8 +92,13 @@ async function main() {
   const listFile = path.join(out, 'frames.txt');
   fs.writeFileSync(listFile, list);
 
-  // 音楽：post.json の music に音声・動画ファイルを書くと、その音を付ける。なければ無音
-  const music = post.music ? path.resolve(dir, post.music) : null;
+  // 音楽：post.json の music に "chill"（落ち着いた曲・既定）/ "power"（ノリのいい曲）か、
+  // 音声・動画ファイルのパスを書く。false にすると無音
+  const TRACKS = { chill: 'chill-beat.m4a', power: 'power-drive.m4a' };
+  const choice = post.music === undefined ? 'chill' : post.music;
+  const music = !choice ? null
+    : TRACKS[choice] ? path.join(__dirname, 'music', TRACKS[choice])
+    : path.resolve(dir, choice);
   if (music && !fs.existsSync(music)) throw new Error(`音楽ファイルが見つかりません: ${music}`);
   const args = ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', listFile];
   if (music) args.push('-stream_loop', '-1', '-i', music);

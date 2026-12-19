@@ -1,0 +1,40 @@
+{
+  "title": "英語：時間の at / on / in",
+  "theme": "dark",
+  "music": "chill",
+  "caption": "時間の前置詞は「せまい→ひろい」で at → on → in。これで迷わない #英語 #前置詞 #英文法",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "時間の\n**at / on / in**\nもう迷わない",
+      "seconds": 2
+    },
+    {
+      "label": "せまい：時刻",
+      "text": "**at**\n\nat 7:00\nat noon",
+      "seconds": 3
+    },
+    {
+      "label": "ふつう：日付・曜日",
+      "text": "**on**\n\non Monday\non May 5",
+      "seconds": 3
+    },
+    {
+      "label": "ひろい：月・年・季節",
+      "text": "**in**\n\nin May\nin 2027\nin winter",
+      "seconds": 3
+    },
+    {
+      "label": "ワナ",
+      "text": "**in the morning**\nだけど\n**on Monday morning**",
+      "note": "曜日がつくと on になる",
+      "seconds": 4
+    },
+    {
+      "kind": "title",
+      "text": "せまい → ひろい\n**at → on → in**",
+      "seconds": 3,
+      "size": 92
+    }
+  ]
+}

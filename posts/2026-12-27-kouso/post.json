@@ -1,0 +1,14 @@
+{
+  "title": "理科：消化酵素",
+  "theme": "dark",
+  "music": "chill",
+  "caption": "消化酵素は「どこで出て、何を分解するか」をセットで。胆汁がひっかけ #理科 #生物 #中学理科",
+  "slides": [
+    { "kind": "title", "text": "消化酵素\n**3つだけ**\n覚えればOK", "seconds": 2 },
+    { "label": "だ液・すい液", "text": "**アミラーゼ**\n\nデンプン を分解", "seconds": 3 },
+    { "label": "胃液", "text": "**ペプシン**\n\nタンパク質 を分解", "seconds": 3 },
+    { "label": "すい液", "text": "**リパーゼ**\n\n脂肪 を分解", "seconds": 3 },
+    { "label": "ひっかけ", "text": "**胆汁**には\n消化酵素が\nない", "note": "脂肪を細かくして\n分解を助けるだけ", "seconds": 4 },
+    { "kind": "title", "text": "保存して\n**テスト前に\n見返そう**", "seconds": 2 }
+  ]
+}

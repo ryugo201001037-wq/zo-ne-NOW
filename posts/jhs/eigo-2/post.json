@@ -1,0 +1,56 @@
+{
+  "title": "英語：不規則動詞クイズ",
+  "theme": "sunset",
+  "music": "power",
+  "caption": "不規則動詞クイズ。保存してテスト前に見返そう #英語 #中学英語 #不規則動詞",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "過去形\n**言える？**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "go",
+      "seconds": 3,
+      "size": 110
+    },
+    {
+      "label": "A1",
+      "text": "**went**",
+      "seconds": 3,
+      "size": 110
+    },
+    {
+      "label": "Q2",
+      "text": "buy",
+      "seconds": 3,
+      "size": 110
+    },
+    {
+      "label": "A2",
+      "text": "**bought**",
+      "seconds": 3,
+      "size": 110
+    },
+    {
+      "label": "Q3",
+      "text": "take",
+      "seconds": 3,
+      "size": 110
+    },
+    {
+      "label": "A3",
+      "text": "**took**",
+      "seconds": 3,
+      "size": 110
+    },
+    {
+      "kind": "title",
+      "text": "3問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

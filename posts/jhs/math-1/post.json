@@ -1,0 +1,41 @@
+{
+  "title": "数学：一次関数",
+  "theme": "blue",
+  "music": "chill",
+  "caption": "一次関数。保存してテスト前に見返そう #数学 #中学数学 #一次関数",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "一次関数\n**a と b**\nだけ見ればOK",
+      "seconds": 2
+    },
+    {
+      "label": "式",
+      "text": "**y = ax + b**",
+      "seconds": 4
+    },
+    {
+      "label": "a",
+      "text": "**傾き**",
+      "seconds": 4,
+      "note": "＝変化の割合\nx が1増えると y が a 増える"
+    },
+    {
+      "label": "b",
+      "text": "**切片**",
+      "seconds": 4,
+      "note": "グラフが y軸と交わる点"
+    },
+    {
+      "label": "例",
+      "text": "y = 2x + 3",
+      "seconds": 4,
+      "note": "傾き 2、切片 3"
+    },
+    {
+      "kind": "title",
+      "text": "明日の自分に\n**保存しとこ**",
+      "seconds": 2
+    }
+  ]
+}

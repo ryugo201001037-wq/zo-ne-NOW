@@ -1,0 +1,41 @@
+{
+  "title": "英語：比較",
+  "theme": "mint",
+  "music": "chill",
+  "caption": "比較。保存してテスト前に見返そう #英語 #中学英語 #比較",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "比較は\n**3つの形**",
+      "seconds": 2
+    },
+    {
+      "label": "同じくらい",
+      "text": "**as 〜 as**",
+      "seconds": 4,
+      "note": "I am as tall as Ken."
+    },
+    {
+      "label": "比較級",
+      "text": "**〜er than**",
+      "seconds": 4,
+      "note": "I am taller than Ken."
+    },
+    {
+      "label": "最上級",
+      "text": "**the 〜est**",
+      "seconds": 4,
+      "note": "I am the tallest in my class."
+    },
+    {
+      "label": "形が変わる",
+      "text": "**good → better → best**",
+      "seconds": 4
+    },
+    {
+      "kind": "title",
+      "text": "友だちにも\n**シェアしよう**",
+      "seconds": 2
+    }
+  ]
+}

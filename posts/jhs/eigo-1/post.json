@@ -1,0 +1,34 @@
+{
+  "title": "英語：三単現の s",
+  "theme": "dark",
+  "music": "chill",
+  "caption": "三単現の s。保存してテスト前に見返そう #英語 #中学英語 #英文法",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "三単現の **s**\nいつつける？",
+      "seconds": 2
+    },
+    {
+      "label": "ルール",
+      "text": "主語が\n**3人称・単数・現在**\nのとき",
+      "seconds": 4,
+      "note": "he / she / it / Tom など"
+    },
+    {
+      "label": "例",
+      "text": "I play\n**He plays**",
+      "seconds": 4
+    },
+    {
+      "label": "形が変わる動詞",
+      "text": "**have → has**\n**go → goes**\n**study → studies**",
+      "seconds": 4
+    },
+    {
+      "kind": "title",
+      "text": "明日の自分に\n**保存しとこ**",
+      "seconds": 2
+    }
+  ]
+}

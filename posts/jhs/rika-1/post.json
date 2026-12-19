@@ -1,0 +1,34 @@
+{
+  "title": "理科：光合成",
+  "theme": "dark",
+  "music": "chill",
+  "caption": "光合成。保存してテスト前に見返そう #理科 #中学理科 #光合成",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "光合成を\n**1枚で**",
+      "seconds": 2
+    },
+    {
+      "label": "材料",
+      "text": "**二酸化炭素 ＋ 水**",
+      "seconds": 4
+    },
+    {
+      "label": "できるもの",
+      "text": "**デンプン ＋ 酸素**",
+      "seconds": 4
+    },
+    {
+      "label": "場所",
+      "text": "**葉緑体**",
+      "seconds": 4,
+      "note": "光が当たっているとき"
+    },
+    {
+      "kind": "title",
+      "text": "明日の自分に\n**保存しとこ**",
+      "seconds": 2
+    }
+  ]
+}

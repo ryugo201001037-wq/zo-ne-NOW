@@ -1,0 +1,50 @@
+{
+  "title": "理科：血液クイズ",
+  "theme": "pop",
+  "music": "power",
+  "caption": "血液クイズ。保存してテスト前に見返そう #理科 #中学理科 #血液",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "血液の成分\n**クイズ**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "酸素を運ぶのは？",
+      "seconds": 3
+    },
+    {
+      "label": "A1",
+      "text": "**赤血球**",
+      "seconds": 3
+    },
+    {
+      "label": "Q2",
+      "text": "細菌を食べるのは？",
+      "seconds": 3
+    },
+    {
+      "label": "A2",
+      "text": "**白血球**",
+      "seconds": 3
+    },
+    {
+      "label": "Q3",
+      "text": "出血を止めるのは？",
+      "seconds": 3
+    },
+    {
+      "label": "A3",
+      "text": "**血小板**",
+      "seconds": 3
+    },
+    {
+      "kind": "title",
+      "text": "3問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

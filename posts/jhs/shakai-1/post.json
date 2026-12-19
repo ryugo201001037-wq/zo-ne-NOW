@@ -1,0 +1,34 @@
+{
+  "title": "社会：日本の7地方",
+  "theme": "light",
+  "music": "chill",
+  "caption": "日本の7地方。保存してテスト前に見返そう #社会 #地理 #中学社会",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "日本の\n**7地方**\n言える？",
+      "seconds": 2
+    },
+    {
+      "label": "北から",
+      "text": "**北海道\n東北\n関東**",
+      "seconds": 4
+    },
+    {
+      "label": "まん中",
+      "text": "**中部\n近畿**",
+      "seconds": 4
+    },
+    {
+      "label": "西",
+      "text": "**中国・四国\n九州**",
+      "seconds": 4,
+      "note": "九州地方には沖縄県も入る"
+    },
+    {
+      "kind": "title",
+      "text": "明日の自分に\n**保存しとこ**",
+      "seconds": 2
+    }
+  ]
+}

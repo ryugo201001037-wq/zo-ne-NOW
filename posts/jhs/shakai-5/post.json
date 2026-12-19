@@ -1,0 +1,51 @@
+{
+  "title": "社会：世界地理クイズ",
+  "theme": "pop",
+  "music": "power",
+  "caption": "世界地理クイズ。保存してテスト前に見返そう #社会 #地理 #世界地理",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "世界の\n**No.1 クイズ**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "面積が一番大きい国",
+      "seconds": 3
+    },
+    {
+      "label": "A1",
+      "text": "**ロシア**",
+      "seconds": 3
+    },
+    {
+      "label": "Q2",
+      "text": "一番大きい大陸",
+      "seconds": 3
+    },
+    {
+      "label": "A2",
+      "text": "**ユーラシア大陸**",
+      "seconds": 3
+    },
+    {
+      "label": "Q3",
+      "text": "人口が一番多い国",
+      "seconds": 3
+    },
+    {
+      "label": "A3",
+      "text": "**インド**",
+      "seconds": 3,
+      "note": "2023年に中国を抜いた（国連の推計）"
+    },
+    {
+      "kind": "title",
+      "text": "3問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

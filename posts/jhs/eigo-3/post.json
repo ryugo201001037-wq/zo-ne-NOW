@@ -1,0 +1,36 @@
+{
+  "title": "英語：よくあるミス",
+  "theme": "chalk",
+  "music": "chill",
+  "caption": "よくあるミス。保存してテスト前に見返そう #英語 #中学英語",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "中学英語\n**あるあるミス**",
+      "seconds": 2
+    },
+    {
+      "label": "ミス1",
+      "text": "× I am play tennis.\n**○ I play tennis.**",
+      "seconds": 4,
+      "note": "be動詞と一般動詞はいっしょに使わない"
+    },
+    {
+      "label": "ミス2",
+      "text": "× Does he likes it?\n**○ Does he like it?**",
+      "seconds": 4,
+      "note": "Does のあとは原形"
+    },
+    {
+      "label": "ミス3",
+      "text": "× I went to there.\n**○ I went there.**",
+      "seconds": 4,
+      "note": "there に to はいらない"
+    },
+    {
+      "kind": "title",
+      "text": "ミスした所は\n**もう一回**",
+      "seconds": 2
+    }
+  ]
+}

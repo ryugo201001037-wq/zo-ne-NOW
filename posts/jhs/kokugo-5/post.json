@@ -1,0 +1,57 @@
+{
+  "title": "国語：漢字の読みクイズ",
+  "theme": "pop",
+  "music": "power",
+  "caption": "漢字の読みクイズ。保存してテスト前に見返そう #国語 #漢字",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "この漢字\n**読める？**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "雰囲気",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "A1",
+      "text": "**ふんいき**",
+      "seconds": 3,
+      "note": "「ふいんき」ではない",
+      "size": 100
+    },
+    {
+      "label": "Q2",
+      "text": "著しい",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "A2",
+      "text": "**いちじるしい**",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "Q3",
+      "text": "健やか",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "A3",
+      "text": "**すこやか**",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "kind": "title",
+      "text": "3問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "title": "数学：正負の数クイズ",
+  "theme": "sunset",
+  "music": "power",
+  "caption": "正負の数クイズ。保存してテスト前に見返そう #数学 #中学数学 #正負の数",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "正負の数\n**ひっかけクイズ**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "(−3) × (−4) は？",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "A1",
+      "text": "**12**",
+      "seconds": 3,
+      "note": "負 × 負 ＝ 正",
+      "size": 100
+    },
+    {
+      "label": "Q2",
+      "text": "−2² は？",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "A2",
+      "text": "**−4**",
+      "seconds": 3,
+      "note": "2² にマイナスがつく",
+      "size": 100
+    },
+    {
+      "label": "Q3",
+      "text": "(−2)² は？",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "A3",
+      "text": "**4**",
+      "seconds": 3,
+      "note": "(−2) × (−2)",
+      "size": 100
+    },
+    {
+      "kind": "title",
+      "text": "3問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

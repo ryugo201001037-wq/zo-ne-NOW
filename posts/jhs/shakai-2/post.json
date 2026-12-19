@@ -1,0 +1,68 @@
+{
+  "title": "社会：県庁所在地クイズ",
+  "theme": "sunset",
+  "music": "power",
+  "caption": "県庁所在地クイズ。保存してテスト前に見返そう #社会 #地理 #県庁所在地",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "県名とちがう\n**県庁所在地**",
+      "seconds": 2,
+      "note": "3秒で答えてね"
+    },
+    {
+      "label": "Q1",
+      "text": "宮城県",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "A1",
+      "text": "**仙台市**",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "Q2",
+      "text": "愛知県",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "A2",
+      "text": "**名古屋市**",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "Q3",
+      "text": "島根県",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "A3",
+      "text": "**松江市**",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "Q4",
+      "text": "香川県",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "label": "A4",
+      "text": "**高松市**",
+      "seconds": 3,
+      "size": 100
+    },
+    {
+      "kind": "title",
+      "text": "4問中\n**何問正解？**",
+      "seconds": 2,
+      "note": "コメントで教えて"
+    }
+  ]
+}

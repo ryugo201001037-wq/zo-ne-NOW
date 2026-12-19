@@ -1,0 +1,36 @@
+{
+  "title": "生物：セントラルドグマ",
+  "theme": "dark",
+  "music": "chill",
+  "caption": "セントラルドグマ。保存してテスト前に見返そう #生物 #遺伝子 #大学受験",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "遺伝情報の\n**流れ**",
+      "seconds": 2
+    },
+    {
+      "label": "流れ",
+      "text": "DNA\n→ **転写** → mRNA\n→ **翻訳** → タンパク質",
+      "seconds": 5,
+      "size": 70
+    },
+    {
+      "label": "場所",
+      "text": "転写：**核の中**\n翻訳：**リボソーム**",
+      "seconds": 4,
+      "note": "真核生物の場合"
+    },
+    {
+      "label": "コドン",
+      "text": "塩基 **3つ** で\nアミノ酸 **1つ**",
+      "seconds": 4,
+      "note": "開始コドンは AUG"
+    },
+    {
+      "kind": "title",
+      "text": "保存して\n**テスト前に\n見返そう**",
+      "seconds": 2
+    }
+  ]
+}

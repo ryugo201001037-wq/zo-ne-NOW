@@ -1,0 +1,34 @@
+{
+  "title": "物理基礎：等加速度運動",
+  "theme": "dark",
+  "music": "chill",
+  "caption": "等加速度運動。保存してテスト前に見返そう #物理基礎 #物理 #公式",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "等加速度運動\n**3つの公式**",
+      "seconds": 2
+    },
+    {
+      "label": "速さ",
+      "text": "**v = v₀ + at**",
+      "seconds": 4
+    },
+    {
+      "label": "位置",
+      "text": "**x = v₀t + ½at²**",
+      "seconds": 4
+    },
+    {
+      "label": "時間なし",
+      "text": "**v² − v₀² = 2ax**",
+      "seconds": 4,
+      "note": "時間がわからないときに使う"
+    },
+    {
+      "kind": "title",
+      "text": "保存して\n**テスト前に\n見返そう**",
+      "seconds": 2
+    }
+  ]
+}

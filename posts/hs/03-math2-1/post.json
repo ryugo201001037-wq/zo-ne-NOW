@@ -1,0 +1,39 @@
+{
+  "title": "数II：加法定理の語呂",
+  "theme": "blue",
+  "music": "chill",
+  "caption": "加法定理の語呂。保存してテスト前に見返そう #数学 #数2 #三角関数 #語呂合わせ",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "加法定理は\n**語呂で覚える**",
+      "seconds": 2
+    },
+    {
+      "label": "sin",
+      "text": "sin(α+β)\n= **sinα cosβ + cosα sinβ**",
+      "seconds": 5,
+      "note": "咲いたコスモス\nコスモス咲いた",
+      "size": 64
+    },
+    {
+      "label": "cos",
+      "text": "cos(α+β)\n= **cosα cosβ − sinα sinβ**",
+      "seconds": 5,
+      "note": "コスモスコスモス\n咲いた咲いた（符号は −）",
+      "size": 64
+    },
+    {
+      "label": "引き算のとき",
+      "text": "α−β にすると\n**真ん中の符号が逆**",
+      "seconds": 4,
+      "note": "sin(α−β) = sinα cosβ − cosα sinβ",
+      "size": 70
+    },
+    {
+      "kind": "title",
+      "text": "保存して\n**テスト前に\n見返そう**",
+      "seconds": 2
+    }
+  ]
+}

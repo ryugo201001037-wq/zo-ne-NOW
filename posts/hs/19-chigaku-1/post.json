@@ -1,0 +1,42 @@
+{
+  "title": "地学：HR図",
+  "theme": "dark",
+  "music": "chill",
+  "caption": "HR図。保存してテスト前に見返そう #地学 #恒星 #HR図",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "HR図の\n**読み方**",
+      "seconds": 2
+    },
+    {
+      "label": "軸",
+      "text": "横：**表面温度**（左が高温）\n縦：**明るさ**（上が明るい）",
+      "seconds": 4,
+      "size": 64
+    },
+    {
+      "label": "左上〜右下の帯",
+      "text": "**主系列星**",
+      "seconds": 4,
+      "note": "太陽もここ"
+    },
+    {
+      "label": "右上",
+      "text": "**巨星**",
+      "seconds": 4,
+      "note": "温度は低いが大きくて明るい"
+    },
+    {
+      "label": "左下",
+      "text": "**白色わい星**",
+      "seconds": 4,
+      "note": "温度は高いが小さくて暗い"
+    },
+    {
+      "kind": "title",
+      "text": "保存して\n**テスト前に\n見返そう**",
+      "seconds": 2
+    }
+  ]
+}

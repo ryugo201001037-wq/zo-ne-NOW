@@ -1,0 +1,40 @@
+{
+  "title": "数I：判別式",
+  "theme": "blue",
+  "music": "chill",
+  "caption": "判別式。保存してテスト前に見返そう #数学 #数1 #二次方程式",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "二次方程式の\n**解の個数**は\n判別式で一発",
+      "seconds": 2
+    },
+    {
+      "label": "判別式",
+      "text": "ax² + bx + c = 0\n\n**D = b² − 4ac**",
+      "seconds": 4,
+      "note": "a ≠ 0 のとき"
+    },
+    {
+      "label": "D > 0",
+      "text": "**異なる2つの\n実数解**",
+      "seconds": 4
+    },
+    {
+      "label": "D = 0",
+      "text": "**重解**\n（実数解1つ）",
+      "seconds": 4
+    },
+    {
+      "label": "D < 0",
+      "text": "**実数解なし**",
+      "seconds": 4,
+      "note": "グラフは x軸と交わらない"
+    },
+    {
+      "kind": "title",
+      "text": "保存して\n**テスト前に\n見返そう**",
+      "seconds": 2
+    }
+  ]
+}

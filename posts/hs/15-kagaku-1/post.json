@@ -1,0 +1,42 @@
+{
+  "title": "化学：気体の状態方程式",
+  "theme": "dark",
+  "music": "chill",
+  "caption": "気体の状態方程式。保存してテスト前に見返そう #化学 #気体 #大学受験",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "気体の計算は\n**これ1つ**",
+      "seconds": 2
+    },
+    {
+      "label": "状態方程式",
+      "text": "**PV = nRT**",
+      "seconds": 4,
+      "note": "P：圧力　V：体積　n：物質量　T：絶対温度"
+    },
+    {
+      "label": "気体定数",
+      "text": "**R = 8.3×10³**\nPa·L/(K·mol)",
+      "seconds": 4,
+      "note": "単位をそろえるのが大事"
+    },
+    {
+      "label": "温度",
+      "text": "**T = t + 273**",
+      "seconds": 4,
+      "note": "℃ のまま入れない"
+    },
+    {
+      "label": "ボイル・シャルル",
+      "text": "**PV / T = 一定**",
+      "seconds": 4,
+      "note": "物質量が変わらないとき"
+    },
+    {
+      "kind": "title",
+      "text": "保存して\n**テスト前に\n見返そう**",
+      "seconds": 2
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "title": "数C：ベクトルの内積",
+  "theme": "blue",
+  "music": "chill",
+  "caption": "ベクトルの内積。保存してテスト前に見返そう #数学 #数C #ベクトル",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "ベクトルの\n**内積**\nまとめ",
+      "seconds": 2
+    },
+    {
+      "label": "定義",
+      "text": "**a・b = |a||b| cosθ**",
+      "seconds": 4,
+      "note": "θ：2つのベクトルのなす角"
+    },
+    {
+      "label": "成分で計算",
+      "text": "a = (a₁, a₂)　b = (b₁, b₂)\n\n**a・b = a₁b₁ + a₂b₂**",
+      "seconds": 4,
+      "size": 64
+    },
+    {
+      "label": "垂直のとき",
+      "text": "**a・b = 0**",
+      "seconds": 4,
+      "note": "cos90° = 0 だから\n（a, b は零ベクトルでない）"
+    },
+    {
+      "kind": "title",
+      "text": "保存して\n**テスト前に\n見返そう**",
+      "seconds": 2
+    }
+  ]
+}

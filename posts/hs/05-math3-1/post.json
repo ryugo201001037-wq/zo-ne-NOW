@@ -1,0 +1,35 @@
+{
+  "title": "数III：微分の公式",
+  "theme": "blue",
+  "music": "chill",
+  "caption": "微分の公式。保存してテスト前に見返そう #数学 #数3 #微分",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "数IIIの微分\n**これだけは\n覚える**",
+      "seconds": 2
+    },
+    {
+      "label": "三角関数",
+      "text": "**(sin x)′ = cos x**\n**(cos x)′ = −sin x**",
+      "seconds": 4,
+      "note": "cos の微分はマイナスがつく"
+    },
+    {
+      "label": "tan",
+      "text": "**(tan x)′ = 1 / cos²x**",
+      "seconds": 4
+    },
+    {
+      "label": "指数・対数",
+      "text": "**(eˣ)′ = eˣ**\n**(log x)′ = 1 / x**",
+      "seconds": 4,
+      "note": "log は自然対数（底が e）"
+    },
+    {
+      "kind": "title",
+      "text": "保存して\n**テスト前に\n見返そう**",
+      "seconds": 2
+    }
+  ]
+}

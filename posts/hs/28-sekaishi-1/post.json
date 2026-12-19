@@ -1,0 +1,38 @@
+{
+  "title": "世界史：古代文明と川",
+  "theme": "light",
+  "music": "chill",
+  "caption": "古代文明と川。保存してテスト前に見返そう #世界史 #古代文明 #歴史",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "古代文明は\n**川とセット**",
+      "seconds": 2
+    },
+    {
+      "label": "メソポタミア文明",
+      "text": "**ティグリス川\nユーフラテス川**",
+      "seconds": 4
+    },
+    {
+      "label": "エジプト文明",
+      "text": "**ナイル川**",
+      "seconds": 4
+    },
+    {
+      "label": "インダス文明",
+      "text": "**インダス川**",
+      "seconds": 4
+    },
+    {
+      "label": "中国文明",
+      "text": "**黄河・長江**",
+      "seconds": 4
+    },
+    {
+      "kind": "title",
+      "text": "保存して\n**テスト前に\n見返そう**",
+      "seconds": 2
+    }
+  ]
+}

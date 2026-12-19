@@ -1,0 +1,45 @@
+{
+  "title": "地理総合：ケッペンの気候区分",
+  "theme": "light",
+  "music": "chill",
+  "caption": "ケッペンの気候区分。保存してテスト前に見返そう #地理総合 #地理 #気候",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "ケッペンの\n**気候区分**",
+      "seconds": 2
+    },
+    {
+      "label": "A",
+      "text": "**熱帯**",
+      "seconds": 4
+    },
+    {
+      "label": "B",
+      "text": "**乾燥帯**",
+      "seconds": 4
+    },
+    {
+      "label": "C",
+      "text": "**温帯**",
+      "seconds": 4,
+      "note": "日本の大部分"
+    },
+    {
+      "label": "D",
+      "text": "**冷帯（亜寒帯）**",
+      "seconds": 4
+    },
+    {
+      "label": "E",
+      "text": "**寒帯**",
+      "seconds": 4
+    },
+    {
+      "kind": "title",
+      "text": "A B C D E\n**熱・乾・温・冷・寒**",
+      "seconds": 3,
+      "size": 88
+    }
+  ]
+}

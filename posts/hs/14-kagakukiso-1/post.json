@@ -1,0 +1,36 @@
+{
+  "title": "化学基礎：物質量",
+  "theme": "dark",
+  "music": "chill",
+  "caption": "物質量。保存してテスト前に見返そう #化学基礎 #化学 #mol",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "mol の計算は\n**3つの数**で\n解ける",
+      "seconds": 2
+    },
+    {
+      "label": "個数",
+      "text": "1 mol = **6.0×10²³ 個**",
+      "seconds": 4,
+      "note": "アボガドロ定数"
+    },
+    {
+      "label": "質量",
+      "text": "1 mol = **分子量 g**",
+      "seconds": 4,
+      "note": "例：水 H₂O は 18 g"
+    },
+    {
+      "label": "気体の体積",
+      "text": "1 mol = **22.4 L**",
+      "seconds": 4,
+      "note": "0℃・1.013×10⁵ Pa（標準状態）"
+    },
+    {
+      "kind": "title",
+      "text": "保存して\n**テスト前に\n見返そう**",
+      "seconds": 2
+    }
+  ]
+}

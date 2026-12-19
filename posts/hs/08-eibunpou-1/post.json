@@ -1,0 +1,37 @@
+{
+  "title": "英文法：仮定法",
+  "theme": "dark",
+  "music": "chill",
+  "caption": "仮定法。保存してテスト前に見返そう #英語 #英文法 #仮定法",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "仮定法は\n**形で覚える**",
+      "seconds": 2
+    },
+    {
+      "label": "仮定法過去（今の話）",
+      "text": "If + S + **過去形**,\nS + **would + 原形**",
+      "seconds": 5,
+      "note": "If I were rich, I would buy it.\n（お金持ちなら買うのに）",
+      "size": 70
+    },
+    {
+      "label": "仮定法過去完了（過去の話）",
+      "text": "If + S + **had + 過去分詞**,\nS + **would have + 過去分詞**",
+      "seconds": 5,
+      "note": "If I had studied, I would have passed.\n（勉強していたら受かったのに）",
+      "size": 60
+    },
+    {
+      "label": "ポイント",
+      "text": "時制を\n**1つ過去にずらす**\n＝「実際はちがう」",
+      "seconds": 4
+    },
+    {
+      "kind": "title",
+      "text": "保存して\n**テスト前に\n見返そう**",
+      "seconds": 2
+    }
+  ]
+}

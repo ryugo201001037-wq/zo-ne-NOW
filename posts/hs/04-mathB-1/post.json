@@ -1,0 +1,43 @@
+{
+  "title": "数B：等差数列・等比数列",
+  "theme": "blue",
+  "music": "chill",
+  "caption": "等差数列・等比数列。保存してテスト前に見返そう #数学 #数B #数列",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "数列の公式\n**4つだけ**",
+      "seconds": 2
+    },
+    {
+      "label": "等差数列の一般項",
+      "text": "**aₙ = a + (n−1)d**",
+      "seconds": 4,
+      "note": "a：初項　d：公差"
+    },
+    {
+      "label": "等差数列の和",
+      "text": "**Sₙ = n(a + l) ÷ 2**",
+      "seconds": 4,
+      "note": "l：末項（最後の項）"
+    },
+    {
+      "label": "等比数列の一般項",
+      "text": "**aₙ = a·rⁿ⁻¹**",
+      "seconds": 4,
+      "note": "r：公比"
+    },
+    {
+      "label": "等比数列の和",
+      "text": "**Sₙ = a(1 − rⁿ) ÷ (1 − r)**",
+      "seconds": 4,
+      "note": "r ≠ 1 のとき\n（r = 1 なら Sₙ = na）",
+      "size": 64
+    },
+    {
+      "kind": "title",
+      "text": "保存して\n**テスト前に\n見返そう**",
+      "seconds": 2
+    }
+  ]
+}

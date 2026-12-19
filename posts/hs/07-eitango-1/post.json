@@ -1,0 +1,43 @@
+{
+  "title": "英単語：意味が2つある単語",
+  "theme": "dark",
+  "music": "chill",
+  "caption": "意味が2つある単語。保存してテスト前に見返そう #英語 #英単語 #大学受験",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "知らないと\n**長文で詰む**\n多義語 4選",
+      "seconds": 2
+    },
+    {
+      "label": "book",
+      "text": "本\n**＋ 予約する**",
+      "seconds": 4,
+      "note": "book a table＝席を予約する"
+    },
+    {
+      "label": "fine",
+      "text": "元気な・よい\n**＋ 罰金**",
+      "seconds": 4,
+      "note": "pay a fine＝罰金を払う"
+    },
+    {
+      "label": "company",
+      "text": "会社\n**＋ 仲間・一緒にいること**",
+      "seconds": 4,
+      "note": "I enjoyed your company.\n＝一緒にいて楽しかった",
+      "size": 68
+    },
+    {
+      "label": "last",
+      "text": "最後の\n**＋ 続く**",
+      "seconds": 4,
+      "note": "The meeting lasted two hours.\n＝会議は2時間続いた"
+    },
+    {
+      "kind": "title",
+      "text": "保存して\n**テスト前に\n見返そう**",
+      "seconds": 2
+    }
+  ]
+}

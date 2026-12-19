@@ -1,0 +1,42 @@
+{
+  "title": "英語長文：ディスコースマーカー",
+  "theme": "dark",
+  "music": "chill",
+  "caption": "ディスコースマーカー。保存してテスト前に見返そう #英語 #長文読解 #大学受験",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "長文が速くなる\n**つなぎ言葉**\n4つ",
+      "seconds": 2
+    },
+    {
+      "label": "逆接",
+      "text": "**However / But**",
+      "seconds": 4,
+      "note": "後ろが筆者の言いたいこと"
+    },
+    {
+      "label": "具体例",
+      "text": "**For example**",
+      "seconds": 4,
+      "note": "主張がわかったら\n軽く読んでOK"
+    },
+    {
+      "label": "言いかえ",
+      "text": "**In other words**",
+      "seconds": 4,
+      "note": "前の内容をわかりやすく\n言い直している"
+    },
+    {
+      "label": "結論",
+      "text": "**Therefore / So**",
+      "seconds": 4,
+      "note": "答えの根拠になりやすい"
+    },
+    {
+      "kind": "title",
+      "text": "保存して\n**テスト前に\n見返そう**",
+      "seconds": 2
+    }
+  ]
+}

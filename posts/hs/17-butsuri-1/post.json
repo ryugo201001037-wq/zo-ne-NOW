@@ -1,0 +1,36 @@
+{
+  "title": "物理：円運動と万有引力",
+  "theme": "dark",
+  "music": "chill",
+  "caption": "円運動と万有引力。保存してテスト前に見返そう #物理 #円運動 #万有引力",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "円運動と\n**万有引力**\nまとめ",
+      "seconds": 2
+    },
+    {
+      "label": "速さと角速度",
+      "text": "**v = rω**",
+      "seconds": 4,
+      "note": "r：半径　ω：角速度"
+    },
+    {
+      "label": "向心力",
+      "text": "**F = mv²/r = mrω²**",
+      "seconds": 4,
+      "note": "円の中心に向かう力"
+    },
+    {
+      "label": "万有引力",
+      "text": "**F = GMm / r²**",
+      "seconds": 4,
+      "note": "距離の2乗に反比例"
+    },
+    {
+      "kind": "title",
+      "text": "保存して\n**テスト前に\n見返そう**",
+      "seconds": 2
+    }
+  ]
+}

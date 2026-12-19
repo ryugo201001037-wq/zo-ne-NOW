@@ -1,0 +1,35 @@
+{
+  "title": "生物基礎：DNA",
+  "theme": "dark",
+  "music": "chill",
+  "caption": "DNA。保存してテスト前に見返そう #生物基礎 #生物 #DNA",
+  "slides": [
+    {
+      "kind": "title",
+      "text": "DNA の\n**基本**\n4つ",
+      "seconds": 2
+    },
+    {
+      "label": "形",
+      "text": "**二重らせん**",
+      "seconds": 4,
+      "note": "ワトソンとクリックが発表（1953年）"
+    },
+    {
+      "label": "塩基の組み合わせ",
+      "text": "**A − T**\n**G − C**",
+      "seconds": 4,
+      "note": "A：アデニン　T：チミン\nG：グアニン　C：シトシン"
+    },
+    {
+      "label": "RNA のちがい",
+      "text": "T のかわりに\n**U（ウラシル）**",
+      "seconds": 4
+    },
+    {
+      "kind": "title",
+      "text": "保存して\n**テスト前に\n見返そう**",
+      "seconds": 2
+    }
+  ]
+}

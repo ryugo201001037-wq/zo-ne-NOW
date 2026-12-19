@@ -32,6 +32,7 @@ node posts/make.js posts/2026-12-19-sample
 | `seconds` | 動画で1枚を出す秒数（既定3秒）。スライドごとにも指定できる |
 | `music` | 付ける音楽のファイル（音声か動画。フォルダからの相対パス）。なければ無音 |
 | `video` | `false` にすると画像だけ作る |
+| `caption` | 投稿の説明文。`out/caption.txt` に書き出す（コピーして貼る） |
 | `slides[].kind` | `title` にすると文字が大きくなる |
 | `slides[].label` | 上の小さい文字（番号など） |
 | `slides[].text` | メインの文字。`\n` で改行、`**ここ**` で強調色 |

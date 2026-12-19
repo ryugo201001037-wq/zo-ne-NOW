@@ -1,0 +1,12 @@
+{
+  "title": "理科：元素記号 1〜20番",
+  "theme": "dark",
+  "caption": "元素記号の1〜20番、語呂で覚えたら一生忘れない。何番まで言えた？ #理科 #化学 #元素記号",
+  "slides": [
+    { "kind": "title", "text": "元素記号\n**1〜20番**を\n語呂で覚える", "note": "すいへーりーべー…の続き、言える？", "seconds": 2 },
+    { "label": "1〜10", "text": "**水兵リーベ\n僕の船**", "note": "H He Li Be B C N O F Ne", "seconds": 4 },
+    { "label": "11〜20", "text": "**七曲がり\nシップス\nクラークか**", "note": "Na Mg Al Si P S Cl Ar K Ca", "seconds": 4 },
+    { "label": "よく出る", "text": "**Na** ナトリウム\n**Mg** マグネシウム\n**Cl** 塩素\n**K** カリウム", "note": "記号と名前がズレやすい4つ", "seconds": 4 },
+    { "kind": "title", "text": "何番まで\n**言えた？**\nコメントで\n教えて", "seconds": 3 }
+  ]
+}

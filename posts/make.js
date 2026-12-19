@@ -26,7 +26,7 @@ function escapeHtml(s) {
 
 // **太字** を強調色に、改行をそのまま改行にする
 function format(text) {
-  return escapeHtml(text).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
+  return escapeHtml(text).replace(/\*\*([\s\S]+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
 }
 
 function slideHtml(slide, index, total, post) {
@@ -76,6 +76,9 @@ async function main() {
   }
   await browser.close();
   console.log(`画像 ${pngs.length}枚 → ${out}`);
+
+  // 投稿の説明文：アプリの説明欄にそのまま貼れるよう、文字だけのファイルにする
+  if (post.caption) fs.writeFileSync(path.join(out, 'caption.txt'), post.caption + '\n');
 
   if (post.video === false) return;
 

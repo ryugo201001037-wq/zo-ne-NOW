@@ -1,0 +1,12 @@
+{
+  "title": "英語：lie と lay",
+  "theme": "dark",
+  "caption": "lie と lay、ここが一番まぎらわしい。過去形で lay が出てくるのが罠 #英語 #英文法 #不規則動詞",
+  "slides": [
+    { "kind": "title", "text": "**lie** と **lay**\nちゃんと\n区別できる？", "note": "英語で一番まぎらわしい動詞", "seconds": 2 },
+    { "label": "横になる（自動詞）", "text": "**lie - lay - lain**", "note": "I lay on the bed.\n（ベッドに横になった）", "seconds": 4 },
+    { "label": "横たえる・置く（他動詞）", "text": "**lay - laid - laid**", "note": "She laid the book on the desk.\n（本を机に置いた）", "seconds": 4 },
+    { "label": "うそをつく", "text": "**lie - lied - lied**", "note": "He lied to me.\n（彼はうそをついた）", "seconds": 4 },
+    { "label": "ワナ", "text": "**lay** は\n「lie の過去形」と\n「置く」の2通り", "note": "後ろに目的語があれば「置く」", "seconds": 4 }
+  ]
+}

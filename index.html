@@ -307,9 +307,10 @@
 
   .result-count{ padding:22px 20px 10px; font-family:var(--font-ui); font-size:13px; color:var(--muted); }
   .result-grid{
-    display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:0 20px;
+    display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; padding:0 20px;
   }
-  .result-card{ text-align:left; }
+  .result-card{ text-align:left; min-width:0; width:100%; }
+  .card-wrap{ min-width:0; }
   .result-thumb{
     position:relative; aspect-ratio:9/13; border-radius:16px; overflow:hidden; margin-bottom:8px;
     display:flex; align-items:flex-end; padding:10px;
@@ -319,8 +320,11 @@
     font-family:var(--font-ui); font-size:11px; font-weight:600; color:#fff;
     background:rgba(0,0,0,.4); padding:3px 7px; border-radius:99px; backdrop-filter:blur(4px);
   }
-  .result-title{ font-size:13.5px; font-weight:700; margin:0 0 3px; line-height:1.35; }
-  .result-meta{ font-family:var(--font-ui); font-size:11.5px; color:var(--muted); margin:0; }
+  .result-title{
+    font-size:13.5px; font-weight:700; margin:0 0 3px; line-height:1.35; min-height:2.7em; overflow-wrap:anywhere;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+  }
+  .result-meta{ font-family:var(--font-ui); font-size:11.5px; color:var(--muted); margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
   .empty-state{ text-align:center; padding:70px 30px; color:var(--muted); font-family:var(--font-ui); font-size:14px; line-height:1.7; }
 
@@ -1115,6 +1119,12 @@
      読み込み中・オフライン
   ============================================================ */
   /* 動画の後ろの背景（ぼかした表紙）。動画が届くまでと、横長の動画の上下の余白に見える */
+  /* スワイプを軽くする：動画の上に重なる小さな部品には、すりガラス（ぼかし）を使わない。
+     動画が動くたびに毎コマぼかし直すので、スマホでスクロールが重くなる。色を少し濃くして読みやすさは保つ */
+  .short-slide .badge, .short-slide .photo-count, .short-slide .speed-chip span, .result-thumb .badge, .result-duration{ backdrop-filter:none; -webkit-backdrop-filter:none; }
+  .feed-streak, #home-screen .icon-btn{ backdrop-filter:none; -webkit-backdrop-filter:none; background:rgba(0,0,0,.42); }
+  .short-slide .photo-count, .short-slide .speed-chip span, .result-duration{ background:rgba(0,0,0,.55); }
+  .short-slide .badge:not(.subject):not([class*="kind-"]), .result-thumb .badge:not(.subject):not([class*="kind-"]){ background:rgba(0,0,0,.42); }
   .slide-backdrop{ position:absolute; inset:-30px; z-index:0; filter:blur(22px) brightness(.55); transform:translateZ(0); pointer-events:none; }
   .video-status{
     position:absolute; inset:0; z-index:2; display:none; flex-direction:column; align-items:center; justify-content:center; gap:14px;
@@ -1758,7 +1768,7 @@
         <div class="chip-row tag-list" id="post-tag-list"></div>
       </div>
 
-      <p class="post-note">※ 現在はデモ版です。投稿者名には最初に設定したアカウント名が使われます。投稿した動画・写真はこの端末の中にだけ保存され、他の人には見えません（サーバー対応後に公開されます）。</p>
+      <p class="post-note">投稿者名には、今のアカウント名が使われます。投稿した動画・写真は、みんなのホームに流れます。</p>
 
       <button class="post-submit" id="post-next">次へ</button>
     </div>
@@ -1801,7 +1811,7 @@
         <button class="sheet-close" id="music-sheet-close" aria-label="閉じる">×</button>
       </div>
       <div id="music-list"></div>
-      <p class="sheet-note">いまはゾーンNOWオリジナルのデモ音源です（アプリ内で作っているので著作権の心配はありません）。▶で試聴できます。</p>
+      <p class="sheet-note">ゾーンNOWオリジナルの音源です（アプリ内で作っているので著作権の心配はありません）。▶で試聴できます。</p>
     </div>
   </div>
 
@@ -3281,7 +3291,10 @@ const feedObserver = new IntersectionObserver((entries)=>{
     if(entry.isIntersecting && entry.intersectionRatio > 0.6){
       if(currentSlide && currentSlide !== slide) deactivateSlide(currentSlide);
       currentSlide = slide;
-      if(!feedList && isNearFeedEnd(slide)) appendFeedBatch(); // 一覧の並び順で見ているときは、ランダムな動画を足さない
+      if(isNearFeedEnd(slide)){
+        if(feedList) extendPostListBelow(); // 一覧の並び順で見ているときは、ランダムな動画ではなく一覧の続きを足す
+        else appendFeedBatch();
+      }
       syncFeedMedia(slide);
       if(screens.home.classList.contains('active')) enterSlide(slide);
       scheduleFeedTrim();
@@ -3308,7 +3321,8 @@ function scheduleFeedTrim(){
   }, FEED_TRIM_WAIT_MS);
 }
 function trimFeedBehind(){
-  if(feedList || !currentSlide || currentSlide.parentNode !== feedEl) return; // 一覧の並び順で見ているときは、戻れるように全部残す
+  if(feedList){ extendPostListAbove(); return; } // 一覧の並び順で見ているときは、消さずに（戻れるように）上の続きを足す
+  if(!currentSlide || currentSlide.parentNode !== feedEl) return;
   const slides = [...feedEl.children];
   const i = slides.indexOf(currentSlide);
   if(i < FEED_TRIM_AT) return;
@@ -3469,6 +3483,8 @@ function renderFeed(pinnedFirst){
 // スライドが画面に入ったとき：視聴本数を数え、一定本数ごとに勉強を促す。促さないときは再生
 function enterSlide(slide){
   if(!slide || isStudyNudgeOpen() || document.getElementById('intro-overlay').classList.contains('show')) return;
+  // もう再生中の動画には何もしない（スワイプが止まりきる途中で何度も呼ばれ、そのたびに最初に戻っていた）
+  if(slide.classList.contains('is-active')) return;
   if(!countedSlides.has(slide)){
     if(viewedCount === FIRST_TRY_AFTER && lastNudgeAt !== viewedCount && !loadJSON(FIRST_TRY_KEY, false) && !loadStudyLog().length && !timerState.startedAt){
       lastNudgeAt = viewedCount;
@@ -4408,6 +4424,29 @@ function renderFeedStreak(){
   el.classList.toggle('done', st.today > 0);
   el.innerHTML = `${icon(st.today ? 'check' : 'flame')}<span>${st.streak ? `連続${st.streak}日・` : ''}${todayText}</span>`;
 }
+// 投稿が何百本もある人だと、全部の画面を作るだけで重くなるので、押した動画の前後だけ作っておき、
+// 端に近づいたら続きを足す（下は見ているときすぐ、上はスワイプが止まってから。足した分だけ位置を合わせる）
+const POST_LIST_BEFORE = 3, POST_LIST_AFTER = 8, POST_LIST_STEP = 8;
+function postListSlide(v){
+  const slide = createSlide(v);
+  feedObserver.observe(slide);
+  return slide;
+}
+function extendPostListBelow(){
+  if(!feedList || feedList.to >= feedList.items.length) return;
+  const next = feedList.items.slice(feedList.to, feedList.to + POST_LIST_STEP);
+  next.forEach(v=> feedEl.appendChild(postListSlide(v)));
+  feedList.to += next.length;
+}
+function extendPostListAbove(){
+  if(!feedList || feedList.from <= 0 || !currentSlide || currentSlide.parentNode !== feedEl) return;
+  if(Array.prototype.indexOf.call(feedEl.children, currentSlide) > 1) return;
+  const from = Math.max(0, feedList.from - POST_LIST_STEP);
+  const first = feedEl.firstElementChild;
+  feedList.items.slice(from, feedList.from).forEach(v=> feedEl.insertBefore(postListSlide(v), first));
+  feedList.from = from;
+  feedEl.scrollTop = currentSlide.offsetTop; // 上に足した分だけ位置を合わせ、今の動画をそのまま見せる
+}
 function openPostList(ids, startId, title, back){
   const list = ids.map(id=> VIDEOS.find(v=> v.id === id)).filter(Boolean);
   const start = list.findIndex(v=> v.id === startId);
@@ -4415,14 +4454,11 @@ function openPostList(ids, startId, title, back){
   feedEl.querySelectorAll('.short-slide').forEach(s=>{ feedObserver.unobserve(s); deactivateSlide(s); });
   feedEl.innerHTML = '';
   currentSlide = null;
-  feedList = { title, back };
+  const from = Math.max(0, start - POST_LIST_BEFORE), to = Math.min(list.length, start + 1 + POST_LIST_AFTER);
+  feedList = { title, back, items:list, from, to };
   renderFeedListBar();
-  list.forEach(v=>{
-    const slide = createSlide(v);
-    feedEl.appendChild(slide);
-    feedObserver.observe(slide);
-  });
-  const target = feedEl.children[start];
+  list.slice(from, to).forEach(v=> feedEl.appendChild(postListSlide(v)));
+  const target = feedEl.children[start - from];
   syncFeedMedia(target);
   updateFeedEmpty();
   showScreen('home');
@@ -7283,6 +7319,24 @@ function renderProfileGrid(){
     : 'まだ保存した動画はありません。動画の右側の保存ボタンで、あとで見返したい動画を保存できます。';
 }
 
+// 消した投稿のカードだけ取り除く（一覧を作り直すと、いちばん上に戻されてしまうため）
+function removeFromProfileGrid(id){
+  const grid = document.getElementById('profile-grid');
+  const st = pagedGrids.get(grid);
+  const card = grid.querySelector(`.result-card[data-id="${CSS.escape(id)}"]`);
+  const wrap = card && (card.closest('.card-wrap') || card);
+  if(!st || !wrap){ renderProfileGrid(); return; }
+  const shown = st.items.slice(0, st.count).some(v=> v.id === id);
+  st.items = st.items.filter(v=> v.id !== id);
+  if(shown) st.count--;
+  if(gridMoreObserver) gridMoreObserver.unobserve(wrap);
+  const wasLast = wrap === grid.lastElementChild;
+  wrap.remove();
+  if(!st.items.length){ renderProfileGrid(); return; }
+  document.getElementById('profile-posts-count').textContent = ownPosts().length;
+  // 続きを足す目印（いちばん下のカード）を消したときは、新しい下のカードを見張る
+  if(wasLast && st.count < st.items.length && gridMoreObserver && grid.lastElementChild) gridMoreObserver.observe(grid.lastElementChild);
+}
 document.querySelectorAll('.profile-tab').forEach(btn=>{
   btn.addEventListener('click', ()=>{ profileTab = btn.dataset.profileTab; renderProfileGrid(); });
 });
@@ -7290,9 +7344,10 @@ document.getElementById('profile-grid').addEventListener('click', async (e)=>{
   const del = e.target.closest('[data-delete-post]');
   if(del){
     if(!await confirmDialog('この投稿を削除しますか？元に戻せません。', '削除する')) return;
-    try{ await deleteOwnPost(del.dataset.deletePost); }
+    const id = del.dataset.deletePost;
+    try{ await deleteOwnPost(id); }
     catch(err){ showToast('削除できませんでした。電波の状態を確かめて、もう一度試してね'); return; }
-    renderProfileGrid();
+    removeFromProfileGrid(id);
     showToast('投稿を削除しました');
     return;
   }

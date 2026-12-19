@@ -307,8 +307,43 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
     await pg.evaluate(() => { const base = VIDEOS[0]; for (let i = 0; i < 90; i++) VIDEOS.push({ ...base, id: 'mine' + i, title: '自分の' + i, own: true, createdAt: 1e12 - i, cloud: false }); });
     await pg.click('.screen.active [data-nav="profile"]'); await pg.waitForTimeout(300);
     check('プロフィールの投稿も、最初は60本だけ並べる', (await pg.$$('#profile-grid .result-card')).length === 60);
-    await pg.click('#profile-grid .result-card'); await pg.waitForTimeout(400);
-    check('プロフィールから開くと、まだ並べていない分も含めて全部を順番に見られる', await pg.evaluate(() => document.querySelectorAll('#feed .short-slide').length === 90 && currentSlide.dataset.id === 'mine0'));
+    check('カードの大きさがそろっている（長い題名でも列の幅が変わらない）', await pg.evaluate(() => {
+      const g = document.getElementById('profile-grid');
+      const t = g.querySelector('.result-title'); t.textContent = 'とても長い題名'.repeat(8) + '#ハッシュタグがとても長いときaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+      const ws = [...g.querySelectorAll('.result-thumb')].slice(0, 6).map(e => Math.round(e.getBoundingClientRect().width));
+      const hs = [...g.querySelectorAll('.result-card')].slice(0, 6).map(e => Math.round(e.getBoundingClientRect().height));
+      return new Set(ws).size === 1 && new Set(hs).size === 1 && g.scrollWidth <= g.clientWidth + 1;
+    }));
+    // 投稿を消しても、一覧はその場所のまま
+    const del = await pg.evaluate(async () => {
+      const scr = document.querySelector('#profile-screen .screen-scroll') || document.getElementById('profile-screen');
+      // 下まで見て続き（61本目から）も並べてから、80本目あたりを消す
+      for (let i = 0; i < 4; i++) { const w = document.querySelectorAll('#profile-grid .card-wrap'); w[w.length - 1].scrollIntoView(); await new Promise(f => setTimeout(f, 150)); }
+      const card = document.querySelectorAll('#profile-grid .card-wrap')[80];
+      card.scrollIntoView(); await new Promise(f => setTimeout(f, 150));
+      const scroller = [...document.querySelectorAll('#profile-screen *')].find(e => e.scrollTop > 0) || scr;
+      return { top: scroller.scrollTop, id: card.querySelector('.result-card').dataset.id, sel: scroller.id || scroller.className };
+    });
+    await pg.click(`[data-delete-post="${del.id}"]`); await pg.click('#confirm-ok'); await pg.waitForTimeout(400);
+    const afterDel = await pg.evaluate(sel => {
+      const scroller = [...document.querySelectorAll('#profile-screen *')].find(e => (e.id || e.className) === sel);
+      return { top: scroller ? scroller.scrollTop : -1, cards: document.querySelectorAll('#profile-grid .result-card').length, count: document.getElementById('profile-posts-count').textContent };
+    }, del.sel);
+    check('投稿を消しても、一覧はその場所のまま（上に戻されない）', del.top > 300 && Math.abs(afterDel.top - del.top) < 5 && afterDel.cards === 89 && afterDel.count === '89', JSON.stringify({ del, afterDel }));
+    await pg.evaluate(() => { const g = document.getElementById('profile-grid'); g.scrollIntoView(); document.querySelectorAll('#profile-screen *').forEach(e => { if (e.scrollTop) e.scrollTop = 0; }); });
+    await pg.click('#profile-grid .result-card:nth-child(40) , #profile-grid .card-wrap:nth-child(40) .result-card'); await pg.waitForTimeout(400);
+    const opened = await pg.evaluate(() => ({ n: document.querySelectorAll('#feed .short-slide').length, id: currentSlide && currentSlide.dataset.id, want: document.querySelectorAll('#profile-grid .result-card')[39].dataset.id }));
+    check('プロフィールから開くと、押した動画から始まり、画面は前後の分だけ作る（全部は作らない）', opened.id === opened.want && opened.n <= 12, JSON.stringify(opened));
+    await pg.evaluate(() => { document.getElementById('study-nudge').classList.remove('show'); window.openStudyNudge = () => {}; });
+    for (let i = 0; i < 60; i++) { await pg.evaluate(() => { const f = document.getElementById('feed'); f.scrollBy(0, f.clientHeight); }); await pg.waitForTimeout(60); }
+    await pg.waitForTimeout(300);
+    check('下にスワイプしていくと、まだ並べていない分も含めて最後まで順番に見られる', await pg.evaluate(() => currentSlide.dataset.id === ownPosts()[ownPosts().length - 1].id));
+    await pg.evaluate(() => { const want = ownPosts()[39].id; openPostList(ownPosts().map(v => v.id), want, 'あなたの投稿', 'profile'); });
+    await pg.waitForTimeout(300);
+    for (let i = 0; i < 10; i++) { await pg.evaluate(() => { const f = document.getElementById('feed'); f.scrollBy(0, -f.clientHeight); }); await pg.waitForTimeout(250); }
+    await pg.waitForTimeout(400);
+    const up = await pg.evaluate(() => ({ id: currentSlide.dataset.id, want: ownPosts()[29].id, inView: Math.abs(currentSlide.offsetTop - document.getElementById('feed').scrollTop) < 2 }));
+    check('上にスワイプしても、前の投稿へ順番に戻れる', up.id === up.want && up.inView, JSON.stringify(up));
     await pg.click('#feed-list-back'); await pg.waitForTimeout(300);
     await pg.click('.screen.active [data-nav="home"]'); await pg.waitForTimeout(300);
     // フィード：何本見ても、見終わった動画は上に5本だけ残す（画面の部品がたまって重くならないように）
@@ -462,6 +497,22 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
       return usageSession.events.find(e => e.includes('動画の出だし'));
     });
     check('動画の出だしの速さを、10本ごとにまとめて利用ログに残す', !!msg && msg.includes('10本') && msg.includes('ふつう0.6秒') && msg.includes('1秒以上2本') && msg.includes('始まる前にスワイプ1本') && msg.includes('途中で止まった2回'), msg);
+    // スワイプが止まりきるまでに「画面に入った」が何度か届いても、動画は1回だけ最初から始める
+    const starts = await v.page.evaluate(async () => {
+      const counts = {};
+      const orig = window.activateSlide;
+      window.activateSlide = slide => { counts[slide.dataset.id] = (counts[slide.dataset.id] || 0) + 1; return orig(slide); };
+      const feed = document.getElementById('feed');
+      const s = feed.querySelectorAll('.short-slide')[1];
+      feed.style.scrollSnapType = 'none'; // 指で押さえたまま途中で止めている状態を作る
+      // ゆっくり止まるスワイプ：60%見えた所 → 80% → ぴったり
+      for (const r of [0.62, 0.8, 0.95, 1]) { feed.scrollTo({ top: s.offsetTop - s.offsetHeight * (1 - r) }); await new Promise(f => setTimeout(f, 120)); }
+      await new Promise(f => setTimeout(f, 300));
+      window.activateSlide = orig;
+      feed.style.scrollSnapType = '';
+      return { n: counts[s.dataset.id] || 0, active: s.classList.contains('is-active') };
+    });
+    check('スワイプが止まるまでの間に、動画が最初に戻らない（始めるのは1回だけ）', starts.n === 1 && starts.active, JSON.stringify(starts));
     check('エラーなし', !v.errors.length, v.errors.join(' / '));
     await v.context.close();
   }

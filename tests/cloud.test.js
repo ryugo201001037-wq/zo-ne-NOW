@@ -644,6 +644,8 @@ function startFakeSupabase() {
     const thumbs = [...document.querySelectorAll('#result-grid .result-thumb')];
     return { total: thumbs.length, waiting: thumbs.filter(t => t.dataset.bg).length, loadedCover: thumbs.some(t => !t.dataset.bg && t.style.background.includes('cover.jpg')) };
   });
+  // 検索は何か入れたときだけ一覧を出すので、投稿した人の名前で探した状態にしておく
+  await op.evaluate(() => { searchInput.value = VIDEOS.find(v => v.cloud).creator; renderResults(); });
   const hiddenThumbs = await thumbState();
   check('検索画面を開くまでは、一覧の表紙を読み込まない', hiddenThumbs.total >= 7 && hiddenThumbs.waiting === hiddenThumbs.total, JSON.stringify(hiddenThumbs));
   await op.click('#search-open-btn');

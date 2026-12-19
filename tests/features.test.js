@@ -290,6 +290,7 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
     await pg.evaluate(() => {
       const base = VIDEOS[0];
       for (let i = 0; i < 200; i++) VIDEOS.push({ ...base, id: 'many' + i, title: 'たくさん' + i, hashtags: ['たくさん'], cloud: false });
+      searchInput.value = 'たくさん';
       renderResults();
       renderFeed();
     });
@@ -515,6 +516,50 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
     check('スワイプが止まるまでの間に、動画が最初に戻らない（始めるのは1回だけ）', starts.n === 1 && starts.active, JSON.stringify(starts));
     check('エラーなし', !v.errors.length, v.errors.join(' / '));
     await v.context.close();
+  }
+
+  // ========== 好みに合わせた・飽きない並び ==========
+  state.section = 'おすすめの並び';
+  {
+    const g = await openApp(browser, { name: 'コノミ' });
+    const r = await g.page.evaluate(() => {
+      const base = VIDEOS.find(v => kindOf(v) === 'lesson');
+      const make = (kind, i, creator) => ({ ...base, id: `pk-${kind}-${i}`, kind, subject: kind === 'vlog' ? '' : 'math', creator: creator || `${kind}の人${i}`, cloud: false });
+      const vlogs = Array.from({ length: 30 }, (_, i) => make('vlog', i));
+      const others = ['lesson', 'problem', 'method', 'trivia', 'motivation'].flatMap(k => Array.from({ length: 4 }, (_, i) => make(k, i)));
+      const before0 = interestWeight(vlogs[0]);
+      for (let i = 0; i < 6; i++) learnInterest(vlogs[i], INTEREST.complete);
+      learnInterest(vlogs[0], INTEREST.like);
+      const liked = interestWeight(vlogs[0]), other = interestWeight(others[0]);
+      // Vlogが好きな人でも、10本の中にほかの種類が混ざり、同じ種類が3本続かない
+      const runs = [], kinds = [];
+      for (let t = 0; t < 30; t++) {
+        const ordered = pickWeighted([...vlogs, ...others], 50, v => interestWeight(v));
+        const batch = arrangeForVariety(ordered, 10, []);
+        const ks = batch.map(kindOf); kinds.push(ks);
+        let run = 1, maxRun = 1; for (let i = 1; i < ks.length; i++) { run = ks[i] === ks[i - 1] ? run + 1 : 1; maxRun = Math.max(maxRun, run); }
+        runs.push(maxRun);
+      }
+      const vlogShare = kinds.flat().filter(k => k === 'vlog').length / kinds.flat().length;
+      // 同じ人の動画は続けない
+      const same = Array.from({ length: 10 }, (_, i) => make('lesson', 100 + i, 'おなじ先生'));
+      const mixed = arrangeForVariety([...same, ...others.slice(0, 10)], 10, []);
+      let sameRow = false; for (let i = 1; i < mixed.length; i++) if (mixed[i].creator === mixed[i - 1].creator) sameRow = true;
+      // 動画が1種類しかないときも止まらない
+      const only = arrangeForVariety(vlogs.slice(0, 10), 10, []).length;
+      // すぐ飛ばすと、その種類は少し出にくくなる
+      const t0 = interestWeight(others[4]);
+      for (let i = 0; i < 5; i++) learnInterest(others[4], INTEREST.quickSkip);
+      const skipped = interestWeight(others[4]);
+      return { before0, liked, other, maxRun: Math.max(...runs), vlogShare, sameRow, only, t0, skipped, saved: !!localStorage.getItem('zonenow_interest') };
+    });
+    check('よく最後まで見る・いいねする種類は、出やすくなる', r.liked > r.before0 && r.liked > r.other && r.saved, JSON.stringify(r));
+    check('好きな種類が多めに出るが、ほかの種類も必ず混ざる（同じ種類は3本続かない）', r.maxRun <= 2 && r.vlogShare >= 0.3 && r.vlogShare <= 0.45, JSON.stringify(r));
+    check('同じ人の動画は2本続けない', !r.sameRow);
+    check('動画が1種類しかないときも、ちゃんと並べる', r.only === 10);
+    check('すぐ飛ばす種類は、少し出にくくなる', r.skipped < r.t0, JSON.stringify(r));
+    check('エラーなし', !g.errors.length, g.errors.join(' / '));
+    await g.context.close();
   }
 
   // ========== iPhoneでホーム画面追加の案内 ==========

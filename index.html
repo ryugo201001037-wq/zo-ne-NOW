@@ -1277,7 +1277,6 @@
       <span class="active-filters" id="active-filters"></span>
       <button class="filter-clear" id="filter-clear" hidden>クリア</button>
     </div>
-    <div class="tag-row" id="popular-tags" aria-label="よく使われているハッシュタグ"></div>
     <div class="user-results" id="user-results" hidden>
       <div class="filter-label">ユーザー</div>
       <div id="user-results-list"></div>
@@ -3235,8 +3234,8 @@ function attachSlideEvents(slide, v){
 
   // いいね・保存（みんなの投稿はサーバーにも。同じ動画の他のスライドの表示もそろえる）
   slide.querySelector('[data-role="like"]').addEventListener('click', async ()=>{
-    if(v.cloud){ if(await toggleCloudReaction(v, 'likes')) tapFeedback(); return; }
-    if(toggleIdInList(LIKES_KEY, v.id)) tapFeedback();
+    if(v.cloud){ if(await toggleCloudReaction(v, 'likes')){ tapFeedback(); learnInterest(v, INTEREST.like); } return; }
+    if(toggleIdInList(LIKES_KEY, v.id)){ tapFeedback(); learnInterest(v, INTEREST.like); }
     syncEngagement(v.id);
   });
   slide.querySelector('[data-role="bookmark"]').addEventListener('click', async ()=>{
@@ -3249,7 +3248,7 @@ function attachSlideEvents(slide, v){
       saved = toggleIdInList(SAVES_KEY, v.id);
       syncEngagement(v.id);
     }
-    if(saved) tapFeedback();
+    if(saved){ tapFeedback(); learnInterest(v, INTEREST.save); }
     showToast(saved ? '保存しました（プロフィールから見られます）' : '保存を取り消しました');
   });
 
@@ -3289,7 +3288,7 @@ const feedObserver = new IntersectionObserver((entries)=>{
   entries.forEach(entry=>{
     const slide = entry.target;
     if(entry.isIntersecting && entry.intersectionRatio > 0.6){
-      if(currentSlide && currentSlide !== slide) deactivateSlide(currentSlide);
+      if(currentSlide && currentSlide !== slide){ learnFromDwell(currentSlide); deactivateSlide(currentSlide); }
       currentSlide = slide;
       if(isNearFeedEnd(slide)){
         if(feedList) extendPostListBelow(); // 一覧の並び順で見ているときは、ランダムな動画ではなく一覧の続きを足す
@@ -3361,7 +3360,78 @@ function syncFollowButtons(key, follow){
 const FEED_BATCH_SIZE = 10;
 const FEED_RECENT_AVOID = 8; // 直近に出た動画はしばらく出さない（短い間隔での重複を防ぐ）
 function feedWeight(v, userGrade){
-  return gradeWeight(v, userGrade) * (v.cloud ? CLOUD_FEED_WEIGHT : 1);
+  return gradeWeight(v, userGrade) * (v.cloud ? CLOUD_FEED_WEIGHT : 1) * interestWeight(v);
+}
+
+// ---- 好みに合わせる（その人がよく見る種類・教科を、少しずつ出やすくする。この端末の中だけで覚える） ----
+// 最後まで見た・いいね・保存は「好き」、すぐ飛ばした・興味なしは「あまり」。古い好みは少しずつ薄れる。
+// 好みでも出やすさは最大3倍・最小0.4倍までにして、ほかの種類も必ず混ざるようにする（同じ種類ばかりにしない）
+const INTEREST_KEY = 'zonenow_interest';
+const INTEREST_DECAY = 0.97, INTEREST_MAX = 20, INTEREST_MIN = -10;
+const INTEREST = { complete:1, like:2, save:2, longWatch:0.3, quickSkip:-0.4, hide:-4 };
+const QUICK_SKIP_MS = 1500, LONG_WATCH_MS = 8000;
+let interestCache = null;
+function loadInterest(){
+  if(!interestCache){
+    const it = loadJSON(INTEREST_KEY, null);
+    interestCache = it && typeof it === 'object' ? { kind: it.kind || {}, subject: it.subject || {} } : { kind:{}, subject:{} };
+  }
+  return interestCache;
+}
+function learnInterest(v, amount){
+  if(!v || !amount) return;
+  const it = loadInterest();
+  [it.kind, it.subject].forEach(m=> Object.keys(m).forEach(k=>{
+    m[k] = Math.round(m[k] * INTEREST_DECAY * 1000) / 1000;
+    if(Math.abs(m[k]) < 0.01) delete m[k];
+  }));
+  const add = (m, k)=>{ if(k) m[k] = Math.max(INTEREST_MIN, Math.min(INTEREST_MAX, (m[k] || 0) + amount)); };
+  add(it.kind, kindOf(v));
+  add(it.subject, v.subject || '');
+  saveJSON(INTEREST_KEY, it);
+}
+function interestScoreOf(v){
+  const it = loadInterest();
+  return (it.kind[kindOf(v)] || 0) + 0.7 * (it.subject[v.subject || ''] || 0);
+}
+function interestWeight(v){
+  return Math.min(3, Math.max(0.4, Math.exp(interestScoreOf(v) / 8)));
+}
+// スワイプで次へ移ったとき：どれくらい見ていたかで好みを少し学ぶ
+function learnFromDwell(slide){
+  const at = Number(slide && slide.dataset.enteredAt);
+  if(!at) return;
+  delete slide.dataset.enteredAt;
+  const v = VIDEOS.find(x=> x.id === slide.dataset.id);
+  const ms = Date.now() - at;
+  if(ms < QUICK_SKIP_MS) learnInterest(v, INTEREST.quickSkip);
+  else if(ms >= LONG_WATCH_MS) learnInterest(v, INTEREST.longWatch);
+}
+
+// 選んだ動画を、同じ種類が3本続かないように・同じ人が2本続かないように・1回分（10本）で同じ種類が4本までになるように並べる。
+// 合う動画が足りないときは、あとから残りを入れる（動画が少なくても止まらない）
+const FEED_SAME_KIND_RUN = 2, FEED_SAME_KIND_PER_BATCH = 4;
+function arrangeForVariety(ordered, n, before){
+  const out = [], deferred = [], count = {};
+  const tail = before.slice();
+  const fits = v=>{
+    const k = kindOf(v);
+    const last = tail.slice(-FEED_SAME_KIND_RUN);
+    if(last.length === FEED_SAME_KIND_RUN && last.every(x=> kindOf(x) === k)) return false;
+    if(tail.length && tail[tail.length - 1].creator === v.creator) return false;
+    return (count[k] || 0) < FEED_SAME_KIND_PER_BATCH;
+  };
+  const place = v=>{ out.push(v); tail.push(v); count[kindOf(v)] = (count[kindOf(v)] || 0) + 1; };
+  for(const v of ordered){
+    if(out.length >= n) break;
+    if(fits(v)) place(v); else deferred.push(v);
+    // 先送りにしたものが、今なら入れられるか
+    for(let i = 0; i < deferred.length && out.length < n; ){
+      if(fits(deferred[i])) place(deferred.splice(i, 1)[0]); else i++;
+    }
+  }
+  while(out.length < n && deferred.length) place(deferred.shift());
+  return out;
 }
 function gradeWeight(v, userGrade){
   if(!userGrade) return 1;
@@ -3391,7 +3461,9 @@ function appendFeedBatch(){
     pool = visible.filter(v=> v.id !== lastId);
   }
   const userGrade = (loadProfile() || {}).grade;
-  const batch = pickWeighted(pool, Math.min(FEED_BATCH_SIZE, pool.length), v=> feedWeight(v, userGrade));
+  const before = [...feedEl.children].slice(-FEED_SAME_KIND_RUN).map(el=> VIDEOS.find(v=> v.id === el.dataset.id)).filter(Boolean);
+  const ordered = pickWeighted(pool, pool.length, v=> feedWeight(v, userGrade));
+  const batch = arrangeForVariety(ordered, Math.min(FEED_BATCH_SIZE, pool.length), before);
   batch.forEach(v=>{
     const slide = createSlide(v);
     feedEl.appendChild(slide);
@@ -3565,6 +3637,7 @@ function activateSlide(slide){
   const video = slide.querySelector('video');
   const meter = slide.querySelector('.zone-meter-fill');
   if(video && feedEl.contains(slide) && video.paused){ endVideoStartWatch(slide); watchVideoStart(slide, video); }
+  if(feedEl.contains(slide)) slide.dataset.enteredAt = String(Date.now());
   // Zoneメーターが満タン=最後まで見た。視聴記録に残す（プレビューは記録しない）
   const onComplete = ()=>{ if(currentSlide === slide) recordWatch(slide.dataset.id); };
   if(video){
@@ -4121,6 +4194,7 @@ shareSheet.addEventListener('click', async (e)=>{
 
 // 「興味なし」：動画1本、またはそのクリエイターの動画を、フィードと検索に出さないようにする
 function hideFromFeed(v, what, message){
+  if(what !== 'creator') learnInterest(v, INTEREST.hide); // その種類・教科を少し出にくくする
   const key = what === 'creator' ? BLOCKED_CREATORS_KEY : HIDDEN_VIDEOS_KEY;
   const value = what === 'creator' ? v.creator : v.id;
   const list = loadJSON(key, []);
@@ -4284,35 +4358,47 @@ function renderFilterSummary(){
   document.getElementById('active-filters').textContent = parts.join('・');
   document.getElementById('filter-clear').hidden = !parts.length;
 }
-// よく使われているハッシュタグ（何も入れていないときだけ、上に横並びで出す。押すとそのタグで探す）
-const POPULAR_TAG_COUNT = 15;
-function renderPopularTags(){
-  const row = document.getElementById('popular-tags');
-  if(searchInput.value.trim()){ row.innerHTML = ''; return; }
-  const counts = new Map();
-  VIDEOS.forEach(v=>{ if(!isHiddenVideo(v)) new Set(hashtagListOf(v)).forEach(t=> counts.set(t, (counts.get(t) || 0) + 1)); });
-  const top = [...counts].filter(([t])=> !['勉強', '中学生', '高校生'].includes(t)).sort((a, b)=> b[1] - a[1]).slice(0, POPULAR_TAG_COUNT);
-  row.innerHTML = top.map(([t])=> `<button class="chip" data-popular-tag="${escapeHtml(t)}">#${escapeHtml(t)}</button>`).join('');
+// 検索の結果の並び：新しい順ではなく、探した言葉に合っている順（題名・ハッシュタグに入っているものを先に）。
+// 同じくらい合っているものは、その人がよく見る種類・教科を先にして、あとは開くたびに変わる順にする
+const SEARCH_SEED = Math.random();
+function searchOrderKey(id){
+  let h = Math.floor(SEARCH_SEED * 2147483647);
+  for(const c of String(id)) h = (h * 31 + c.charCodeAt(0)) | 0;
+  return h;
 }
-document.getElementById('popular-tags').addEventListener('click', e=>{
-  const chip = e.target.closest('[data-popular-tag]');
-  if(!chip) return;
-  searchInput.value = '#' + chip.dataset.popularTag;
-  usageEvent('人気のハッシュタグから検索');
-  renderResults();
-  scheduleUserSearch();
-});
-
+function searchRelevance(v, terms){
+  if(!terms.length) return 0;
+  const title = normalizeForSearch(v.title || '');
+  const tags = normalizeForSearch(hashtagListOf(v).join(' '));
+  const sub = normalizeForSearch([v.unit, v.creator].join(' '));
+  return terms.reduce((n, t)=> n + (title.includes(t) ? 3 : 0) + (tags.includes(t) ? 3 : 0) + (sub.includes(t) ? 2 : 0), 0);
+}
+function searchFiltersActive(){
+  return activeKind !== 'all' || activeGrade !== 'all' || activeSubject !== 'all' || activeUnit !== 'all';
+}
 function renderResults(){
   renderFilterSummary();
-  renderPopularTags();
-  const results = filteredVideos();
-  document.getElementById('result-count').textContent = `${results.length}件の動画`;
-  document.getElementById('empty-state').innerHTML = searchTerms().length
-    ? `「${escapeHtml(searchInput.value.trim())}」に合う動画がまだありません。<br>別の言葉や条件で探してみてください。`
-    : '条件に合う動画がまだありません。<br>条件を変えて探してみてください。';
+  const terms = searchTerms();
   const grid = document.getElementById('result-grid');
   const empty = document.getElementById('empty-state');
+  const count = document.getElementById('result-count');
+  // 何も入れていない・絞り込んでいないときは、一覧を出さない（新しい順に全部並べない）
+  if(!terms.length && !searchFiltersActive()){
+    renderPagedGrid(grid, [], resultCardHtml);
+    grid.style.display = 'none';
+    count.textContent = '';
+    empty.innerHTML = 'キーワード・#ハッシュタグ・ユーザー名で探すか、<br>「絞り込み」で種類や教科を選んでね';
+    empty.style.display = 'block';
+    return;
+  }
+  const results = filteredVideos()
+    .map(v=> ({ v, score:searchRelevance(v, terms), like:interestScoreOf(v), key:searchOrderKey(v.id) }))
+    .sort((a, b)=> b.score - a.score || b.like - a.like || a.key - b.key)
+    .map(r=> r.v);
+  count.textContent = `${results.length}件の動画`;
+  empty.innerHTML = terms.length
+    ? `「${escapeHtml(searchInput.value.trim())}」に合う動画がまだありません。<br>別の言葉や条件で探してみてください。`
+    : '条件に合う動画がまだありません。<br>条件を変えて探してみてください。';
   grid.style.display = results.length ? 'grid' : 'none';
   empty.style.display = results.length ? 'none' : 'block';
 
@@ -4615,6 +4701,7 @@ const WATCH_LOG_MAX = 1000; // 端末の容量を圧迫しないよう古い記�
 function recordWatch(id){
   const v = VIDEOS.find(x=>x.id===id);
   if(!v) return;
+  learnInterest(v, INTEREST.complete);
   const log = loadJSON(WATCH_LOG_KEY, []);
   log.push({ subject: v.subject || '', grade: v.grade, duration: v.duration || 0, watchedAt: Date.now() });
   saveJSON(WATCH_LOG_KEY, log.slice(-WATCH_LOG_MAX));
@@ -7848,7 +7935,7 @@ document.getElementById('settings-hidden-reset').addEventListener('click', ()=>{
 
 // バックアップ：記録や設定をファイルに書き出す／読み込む（投稿した動画・写真は大きいので含めない）
 const BACKUP_KEYS = [PROFILE_KEY, STUDY_LOG_KEY, FOLLOW_KEY, LIKES_KEY, SAVES_KEY,
-  COMMENTS_KEY, HIDDEN_VIDEOS_KEY, BLOCKED_CREATORS_KEY, NOTIFY_KEY, AI_CHAT_KEY, GACHA_KEY];
+  COMMENTS_KEY, HIDDEN_VIDEOS_KEY, BLOCKED_CREATORS_KEY, NOTIFY_KEY, AI_CHAT_KEY, GACHA_KEY, INTEREST_KEY];
 document.getElementById('backup-export').addEventListener('click', async ()=>{
   const data = {};
   BACKUP_KEYS.forEach(k=>{ const v = loadJSON(k, null); if(v !== null) data[k] = v; });

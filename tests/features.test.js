@@ -6,7 +6,7 @@ const { check, state, report } = createChecker();
 const dayKey = n => { const d = new Date(); const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() - n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 
 // プロフィールと勉強記録を入れた状態で開く
-async function openApp(browser, { name, grade = 'junior2', log = [], ua } = {}) {
+async function openApp(browser, { name, grade = 'junior2', log = [], ua, query = '' } = {}) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: true, ...(ua ? { userAgent: ua } : {}) });
   const page = await context.newPage();
   const errors = [];
@@ -19,7 +19,7 @@ async function openApp(browser, { name, grade = 'junior2', log = [], ua } = {}) 
       localStorage.setItem('zonenow_study_log', JSON.stringify(log));
     }
   }, [name, grade, log]);
-  await page.goto(APP_URL);
+  await page.goto(APP_URL + query);
   // 開いて1.2秒後に「タイマーが動いていたら、おかえり」の確認がある。それが済んでからテストを始める
   // （先にテストでタイマーを動かすと、その確認が出て邪魔をすることがある）
   await page.waitForTimeout(1400);
@@ -253,7 +253,7 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
     await f.page.waitForTimeout(200);
     check('電波が戻ると帯が消える', !(await f.page.isVisible('#offline-banner')));
     await f.page.click('.screen.active [data-nav="profile"]'); await f.page.click('#profile-gear'); await f.page.waitForTimeout(200);
-    check('設定にバージョン', (await f.page.textContent('#settings-version')).includes('バージョン 1.0.1（ウェブ）'));
+    check('設定にバージョン', (await f.page.textContent('#settings-version')).includes('バージョン 1.1.0（ウェブ）'));
     check('設定からプライバシーポリシーを開ける（公開ページ・別のタブ）', await f.page.$eval('#settings-screen .privacy-link', a => a.href === 'https://ryugo201001037-wq.github.io/zo-ne-NOW/app/privacy.html' && a.target === '_blank'));
     check('登録画面に、利用規約とプライバシーポリシーへの同意（公開ページへのリンク）', await f.page.$eval('#onboarding-terms-row', el => el.textContent.includes('同意する') && el.querySelector('.privacy-link').href.endsWith('/privacy.html') && el.querySelector('.terms-link').href.endsWith('/terms.html')));  // （テストの準備で、規約への同意は済ませてある：tests/helpers.js）
     const policy = await f.context.newPage();
@@ -290,6 +290,7 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
     await pg.evaluate(() => {
       const base = VIDEOS[0];
       for (let i = 0; i < 200; i++) VIDEOS.push({ ...base, id: 'many' + i, title: 'たくさん' + i, hashtags: ['たくさん'], cloud: false });
+      searchInput.value = 'たくさん';
       renderResults();
       renderFeed();
     });
@@ -307,8 +308,43 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
     await pg.evaluate(() => { const base = VIDEOS[0]; for (let i = 0; i < 90; i++) VIDEOS.push({ ...base, id: 'mine' + i, title: '自分の' + i, own: true, createdAt: 1e12 - i, cloud: false }); });
     await pg.click('.screen.active [data-nav="profile"]'); await pg.waitForTimeout(300);
     check('プロフィールの投稿も、最初は60本だけ並べる', (await pg.$$('#profile-grid .result-card')).length === 60);
-    await pg.click('#profile-grid .result-card'); await pg.waitForTimeout(400);
-    check('プロフィールから開くと、まだ並べていない分も含めて全部を順番に見られる', await pg.evaluate(() => document.querySelectorAll('#feed .short-slide').length === 90 && currentSlide.dataset.id === 'mine0'));
+    check('カードの大きさがそろっている（長い題名でも列の幅が変わらない）', await pg.evaluate(() => {
+      const g = document.getElementById('profile-grid');
+      const t = g.querySelector('.result-title'); t.textContent = 'とても長い題名'.repeat(8) + '#ハッシュタグがとても長いときaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+      const ws = [...g.querySelectorAll('.result-thumb')].slice(0, 6).map(e => Math.round(e.getBoundingClientRect().width));
+      const hs = [...g.querySelectorAll('.result-card')].slice(0, 6).map(e => Math.round(e.getBoundingClientRect().height));
+      return new Set(ws).size === 1 && new Set(hs).size === 1 && g.scrollWidth <= g.clientWidth + 1;
+    }));
+    // 投稿を消しても、一覧はその場所のまま
+    const del = await pg.evaluate(async () => {
+      const scr = document.querySelector('#profile-screen .screen-scroll') || document.getElementById('profile-screen');
+      // 下まで見て続き（61本目から）も並べてから、80本目あたりを消す
+      for (let i = 0; i < 4; i++) { const w = document.querySelectorAll('#profile-grid .card-wrap'); w[w.length - 1].scrollIntoView(); await new Promise(f => setTimeout(f, 150)); }
+      const card = document.querySelectorAll('#profile-grid .card-wrap')[80];
+      card.scrollIntoView(); await new Promise(f => setTimeout(f, 150));
+      const scroller = [...document.querySelectorAll('#profile-screen *')].find(e => e.scrollTop > 0) || scr;
+      return { top: scroller.scrollTop, id: card.querySelector('.result-card').dataset.id, sel: scroller.id || scroller.className };
+    });
+    await pg.click(`[data-delete-post="${del.id}"]`); await pg.click('#confirm-ok'); await pg.waitForTimeout(400);
+    const afterDel = await pg.evaluate(sel => {
+      const scroller = [...document.querySelectorAll('#profile-screen *')].find(e => (e.id || e.className) === sel);
+      return { top: scroller ? scroller.scrollTop : -1, cards: document.querySelectorAll('#profile-grid .result-card').length, count: document.getElementById('profile-posts-count').textContent };
+    }, del.sel);
+    check('投稿を消しても、一覧はその場所のまま（上に戻されない）', del.top > 300 && Math.abs(afterDel.top - del.top) < 5 && afterDel.cards === 89 && afterDel.count === '89', JSON.stringify({ del, afterDel }));
+    await pg.evaluate(() => { const g = document.getElementById('profile-grid'); g.scrollIntoView(); document.querySelectorAll('#profile-screen *').forEach(e => { if (e.scrollTop) e.scrollTop = 0; }); });
+    await pg.click('#profile-grid .result-card:nth-child(40) , #profile-grid .card-wrap:nth-child(40) .result-card'); await pg.waitForTimeout(400);
+    const opened = await pg.evaluate(() => ({ n: document.querySelectorAll('#feed .short-slide').length, id: currentSlide && currentSlide.dataset.id, want: document.querySelectorAll('#profile-grid .result-card')[39].dataset.id }));
+    check('プロフィールから開くと、押した動画から始まり、画面は前後の分だけ作る（全部は作らない）', opened.id === opened.want && opened.n <= 12, JSON.stringify(opened));
+    await pg.evaluate(() => { document.getElementById('study-nudge').classList.remove('show'); window.openStudyNudge = () => {}; });
+    for (let i = 0; i < 60; i++) { await pg.evaluate(() => { const f = document.getElementById('feed'); f.scrollBy(0, f.clientHeight); }); await pg.waitForTimeout(60); }
+    await pg.waitForTimeout(300);
+    check('下にスワイプしていくと、まだ並べていない分も含めて最後まで順番に見られる', await pg.evaluate(() => currentSlide.dataset.id === ownPosts()[ownPosts().length - 1].id));
+    await pg.evaluate(() => { const want = ownPosts()[39].id; openPostList(ownPosts().map(v => v.id), want, 'あなたの投稿', 'profile'); });
+    await pg.waitForTimeout(300);
+    for (let i = 0; i < 10; i++) { await pg.evaluate(() => { const f = document.getElementById('feed'); f.scrollBy(0, -f.clientHeight); }); await pg.waitForTimeout(250); }
+    await pg.waitForTimeout(400);
+    const up = await pg.evaluate(() => ({ id: currentSlide.dataset.id, want: ownPosts()[29].id, inView: Math.abs(currentSlide.offsetTop - document.getElementById('feed').scrollTop) < 2 }));
+    check('上にスワイプしても、前の投稿へ順番に戻れる', up.id === up.want && up.inView, JSON.stringify(up));
     await pg.click('#feed-list-back'); await pg.waitForTimeout(300);
     await pg.click('.screen.active [data-nav="home"]'); await pg.waitForTimeout(300);
     // フィード：何本見ても、見終わった動画は上に5本だけ残す（画面の部品がたまって重くならないように）
@@ -462,8 +498,116 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
       return usageSession.events.find(e => e.includes('動画の出だし'));
     });
     check('動画の出だしの速さを、10本ごとにまとめて利用ログに残す', !!msg && msg.includes('10本') && msg.includes('ふつう0.6秒') && msg.includes('1秒以上2本') && msg.includes('始まる前にスワイプ1本') && msg.includes('途中で止まった2回'), msg);
+    // スワイプが止まりきるまでに「画面に入った」が何度か届いても、動画は1回だけ最初から始める
+    const starts = await v.page.evaluate(async () => {
+      const counts = {};
+      const orig = window.activateSlide;
+      window.activateSlide = slide => { counts[slide.dataset.id] = (counts[slide.dataset.id] || 0) + 1; return orig(slide); };
+      const feed = document.getElementById('feed');
+      const s = feed.querySelectorAll('.short-slide')[1];
+      feed.style.scrollSnapType = 'none'; // 指で押さえたまま途中で止めている状態を作る
+      // ゆっくり止まるスワイプ：60%見えた所 → 80% → ぴったり
+      for (const r of [0.62, 0.8, 0.95, 1]) { feed.scrollTo({ top: s.offsetTop - s.offsetHeight * (1 - r) }); await new Promise(f => setTimeout(f, 120)); }
+      await new Promise(f => setTimeout(f, 300));
+      window.activateSlide = orig;
+      feed.style.scrollSnapType = '';
+      return { n: counts[s.dataset.id] || 0, active: s.classList.contains('is-active') };
+    });
+    check('スワイプが止まるまでの間に、動画が最初に戻らない（始めるのは1回だけ）', starts.n === 1 && starts.active, JSON.stringify(starts));
     check('エラーなし', !v.errors.length, v.errors.join(' / '));
     await v.context.close();
+  }
+
+  // ========== 記念キャラ ==========
+  state.section = '記念キャラ';
+  {
+    const m = await openApp(browser, { name: 'キネン', query: '?milestoneTest' });
+    await m.page.waitForTimeout(2800); // 開いてすぐの確認（2.5秒後）が終わるまで待つ
+    const first = await m.page.evaluate(() => ({ early: !!loadGacha().badges.early, dialog: document.getElementById('milestone-dialog').classList.contains('show'), text: document.getElementById('milestone-list').textContent }));
+    check('2027年3月31日までに登録した人は、開いたときに「はじまりのサクラ」をもらう（お祝いが出る）', first.early && first.dialog && first.text.includes('はじまりのサクラ'), JSON.stringify(first));
+    await m.page.click('#milestone-close');
+    const r = await m.page.evaluate(() => {
+      const day = n => dateKeyDaysAgo(n);
+      const log = [];
+      // タイマーで合計11時間（10日前〜1日前に毎日）＋手入力で100時間（手入力は数えない）
+      for (let i = 1; i <= 10; i++) log.push({ id: 't' + i, subject: 'math', seconds: 3960, date: day(i), source: 'timer', createdAt: 1 });
+      log.push({ id: 'm1', subject: 'math', seconds: 360000, date: day(30), source: 'manual', createdAt: 1 });
+      saveJSON(STUDY_LOG_KEY, log);
+      saveJSON(FRIENDS_KEY, Array.from({ length: 10 }, (_, i) => ({ id: 'f' + i, name: '友' + i })));
+      const got = checkMilestones().map(x => x.id).sort();
+      const again = checkMilestones().length;
+      const notes = loadNotifications().filter(n => n.type === 'milestone').length;
+      return { got, again, notes, dialog: document.getElementById('milestone-dialog').classList.contains('show'), rows: document.querySelectorAll('#milestone-list .milestone-row').length };
+    });
+    check('タイマー10時間・10日連続・友達10人で、記念キャラを3体もらう（手入力の時間は数えない）', JSON.stringify(r.got) === JSON.stringify(['friends10', 'hours10', 'streak10']), JSON.stringify(r));
+    check('一度に何体もらっても、お祝いは1回にまとめて出す', r.dialog && r.rows === 3);
+    check('もう一度確かめても、同じキャラは2回もらわない（通知も1回ずつ）', r.again === 0 && r.notes === 4, JSON.stringify(r));
+    await m.page.click('#milestone-see'); await m.page.waitForTimeout(300);
+    const book = await m.page.evaluate(() => ({
+      screen: document.querySelector('.screen.active').id,
+      summary: document.getElementById('milestone-summary').textContent,
+      owned: [...document.querySelectorAll('#milestone-grid .milestone-item:not(.is-unowned) .gacha-item-name')].map(e => e.textContent),
+      rest: document.querySelector('#milestone-grid [data-milestone-id="hours50"]').textContent,
+      friendsRest: document.querySelector('#milestone-grid [data-milestone-id="friends50"]').textContent,
+      celebrate: loadGacha().celebrate.length,
+    }));
+    check('「図鑑で見る」で、記念キャラの図鑑を開く（もらった4体に名前が出る）', book.screen === 'gacha-screen' && book.summary === '4 / 14 体 もらいました' && book.owned.length === 4 && book.celebrate === 0, JSON.stringify(book));
+    check('まだのキャラは、条件とあとどれくらいかを出す', book.rest.includes('タイマーで合計50時間勉強') && book.rest.includes('あと39時間') && book.friendsRest.includes('あと40人'), JSON.stringify(book));
+    const post = await m.page.evaluate(() => {
+      VIDEOS.unshift({ ...VIDEOS[0], id: 'my-video', own: true, mediaType: 'video', cloud: false });
+      return checkMilestones().map(x => x.id);
+    });
+    check('動画を投稿すると「はっしんオウム」をもらう', JSON.stringify(post) === '["post"]', JSON.stringify(post));
+    const inv = await m.page.evaluate(() => { saveJSON(INVITED_BY_LINK_KEY, true); return checkMilestones().map(x => x.id); });
+    check('招待リンクで友達になると「てがみのハト」をもらう', JSON.stringify(inv) === '["invite"]', JSON.stringify(inv));
+    const late = await m.page.evaluate(() => { const g = loadGacha(); delete g.badges.early; saveGacha(g); saveJSON(PROFILE_KEY, { ...loadProfile(), createdAt: new Date('2027-04-01T00:00:00+09:00').getTime() }); return checkMilestones().map(x => x.id); });
+    check('2027年4月1日より後に登録した人は、サクラはもらえない', JSON.stringify(late) === '[]', JSON.stringify(late));
+    check('エラーなし', !m.errors.length, m.errors.join(' / '));
+    await m.context.close();
+  }
+
+  // ========== 好みに合わせた・飽きない並び ==========
+  state.section = 'おすすめの並び';
+  {
+    const g = await openApp(browser, { name: 'コノミ' });
+    const r = await g.page.evaluate(() => {
+      const base = VIDEOS.find(v => kindOf(v) === 'lesson');
+      const make = (kind, i, creator) => ({ ...base, id: `pk-${kind}-${i}`, kind, subject: kind === 'vlog' ? '' : 'math', creator: creator || `${kind}の人${i}`, cloud: false });
+      const vlogs = Array.from({ length: 30 }, (_, i) => make('vlog', i));
+      const others = ['lesson', 'problem', 'method', 'trivia', 'motivation'].flatMap(k => Array.from({ length: 4 }, (_, i) => make(k, i)));
+      const before0 = interestWeight(vlogs[0]);
+      for (let i = 0; i < 6; i++) learnInterest(vlogs[i], INTEREST.complete);
+      learnInterest(vlogs[0], INTEREST.like);
+      const liked = interestWeight(vlogs[0]), other = interestWeight(others[0]);
+      // Vlogが好きな人でも、10本の中にほかの種類が混ざり、同じ種類が3本続かない
+      const runs = [], kinds = [];
+      for (let t = 0; t < 30; t++) {
+        const ordered = pickWeighted([...vlogs, ...others], 50, v => interestWeight(v));
+        const batch = arrangeForVariety(ordered, 10, []);
+        const ks = batch.map(kindOf); kinds.push(ks);
+        let run = 1, maxRun = 1; for (let i = 1; i < ks.length; i++) { run = ks[i] === ks[i - 1] ? run + 1 : 1; maxRun = Math.max(maxRun, run); }
+        runs.push(maxRun);
+      }
+      const vlogShare = kinds.flat().filter(k => k === 'vlog').length / kinds.flat().length;
+      // 同じ人の動画は続けない
+      const same = Array.from({ length: 10 }, (_, i) => make('lesson', 100 + i, 'おなじ先生'));
+      const mixed = arrangeForVariety([...same, ...others.slice(0, 10)], 10, []);
+      let sameRow = false; for (let i = 1; i < mixed.length; i++) if (mixed[i].creator === mixed[i - 1].creator) sameRow = true;
+      // 動画が1種類しかないときも止まらない
+      const only = arrangeForVariety(vlogs.slice(0, 10), 10, []).length;
+      // すぐ飛ばすと、その種類は少し出にくくなる
+      const t0 = interestWeight(others[4]);
+      for (let i = 0; i < 5; i++) learnInterest(others[4], INTEREST.quickSkip);
+      const skipped = interestWeight(others[4]);
+      return { before0, liked, other, maxRun: Math.max(...runs), vlogShare, sameRow, only, t0, skipped, saved: !!localStorage.getItem('zonenow_interest') };
+    });
+    check('よく最後まで見る・いいねする種類は、出やすくなる', r.liked > r.before0 && r.liked > r.other && r.saved, JSON.stringify(r));
+    check('好きな種類が多めに出るが、ほかの種類も必ず混ざる（同じ種類は3本続かない）', r.maxRun <= 2 && r.vlogShare >= 0.3 && r.vlogShare <= 0.45, JSON.stringify(r));
+    check('同じ人の動画は2本続けない', !r.sameRow);
+    check('動画が1種類しかないときも、ちゃんと並べる', r.only === 10);
+    check('すぐ飛ばす種類は、少し出にくくなる', r.skipped < r.t0, JSON.stringify(r));
+    check('エラーなし', !g.errors.length, g.errors.join(' / '));
+    await g.context.close();
   }
 
   // ========== iPhoneでホーム画面追加の案内 ==========

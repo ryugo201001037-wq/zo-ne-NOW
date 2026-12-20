@@ -35,7 +35,8 @@ function startServer() {
 // （つなぐと、テストのたびに本番にアカウントができたり、さくらの無料枠を使ったりしてしまう）
 // サーバーを使うテストは、ページ側で window.ZONENOW_CONFIG を上書きする
 const NO_CLOUD = () => {
-  window.ZONENOW_CONFIG = Object.assign({ supabaseUrl: '', supabaseAnonKey: '', aiServerUrl: '' }, window.ZONENOW_CONFIG);
+  // 記念キャラのお祝いは、ほかのテストの操作のじゃまになるので出さない（記念キャラのテストは、アドレスに ?milestoneTest を付けて開く）
+  window.ZONENOW_CONFIG = Object.assign({ supabaseUrl: '', supabaseAnonKey: '', aiServerUrl: '', milestones: location.search.includes('milestoneTest') }, window.ZONENOW_CONFIG);
   // テストでは、利用規約にはもう同意した状態から始める（同意のテストは、アドレスに ?termsTest を付けて開く）
   try { if (!location.search.includes('termsTest')) localStorage.setItem('zonenow_terms_agreed', '1'); } catch (e) {}
 };

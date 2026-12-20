@@ -179,6 +179,22 @@
     background:rgba(16,19,26,.82); backdrop-filter:blur(10px);
   }
   #study-nudge.show{ display:flex; }
+  #milestone-dialog{
+    position:absolute; inset:0; z-index:32; display:none;
+    align-items:center; justify-content:center; padding:0 28px;
+    background:rgba(16,19,26,.86);
+  }
+  #milestone-dialog.show{ display:flex; }
+  .milestone-list{ display:flex; flex-direction:column; gap:10px; margin:6px 0 20px; max-height:46vh; overflow-y:auto; }
+  .milestone-row{ display:flex; align-items:center; gap:12px; text-align:left; padding:10px 12px; border-radius:14px; background:rgba(255,255,255,.08); }
+  .milestone-row-emoji{ font-size:34px; line-height:1; }
+  .milestone-row-name{ font-weight:800; font-size:15px; }
+  .milestone-row-cond{ font-family:var(--font-ui); font-size:12px; color:rgba(255,255,255,.65); margin-top:2px; }
+  .gacha-item-cond{ font-family:var(--font-ui); font-size:10px; line-height:1.35; color:rgba(255,255,255,.6); margin-top:3px; }
+  .milestone-item.is-unowned .gacha-item-emoji{ opacity:.5; }
+  .gacha-item:not(.is-unowned){ cursor:pointer; }
+  .gacha-item.is-fav{ outline:2px solid var(--mint); outline-offset:2px; }
+  .gacha-item.is-fav::after{ content:'アイコン'; position:absolute; left:6px; top:6px; font-family:var(--font-ui); font-size:9px; font-weight:800; padding:2px 6px; border-radius:99px; background:var(--mint); color:#10131A; }
   #intro-overlay{
     position:absolute; inset:0; z-index:31; display:none;
     align-items:center; justify-content:center; padding:0 28px;
@@ -211,6 +227,17 @@
     display:flex; flex-direction:column; align-items:center; gap:16px;
   }
   .avatar-wrap{ position:relative; margin-bottom:2px; }
+  /* アイコン（丸）と、右下のお気に入りキャラ。丸の外にはみ出して見せるので、丸の外側に置く */
+  .avatar-box{ position:relative; display:inline-flex; flex-shrink:0; }
+  .avatar-fav{
+    position:absolute; right:-4px; bottom:-3px; width:46%; height:46%; min-width:16px; min-height:16px;
+    border-radius:50%; background:#1C2030; border:1.5px solid rgba(255,255,255,.85);
+    display:flex; align-items:center; justify-content:center; line-height:1; pointer-events:none;
+  }
+  .avatar-fav span{ font-size:calc(var(--fav-size, 44px) * .28); }
+  .profile-avatar .avatar-fav{ right:-4px; bottom:-2px; width:34px; height:34px; }
+  .profile-avatar.has-fav .profile-avatar-edit{ right:auto; left:-6px; }
+  .profile-avatar .avatar-fav span{ font-size:20px; }
   .avatar img{ width:100%; height:100%; object-fit:cover; }
   .avatar{
     width:44px; height:44px; border-radius:50%; overflow:hidden;
@@ -307,9 +334,10 @@
 
   .result-count{ padding:22px 20px 10px; font-family:var(--font-ui); font-size:13px; color:var(--muted); }
   .result-grid{
-    display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:0 20px;
+    display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; padding:0 20px;
   }
-  .result-card{ text-align:left; }
+  .result-card{ text-align:left; min-width:0; width:100%; }
+  .card-wrap{ min-width:0; }
   .result-thumb{
     position:relative; aspect-ratio:9/13; border-radius:16px; overflow:hidden; margin-bottom:8px;
     display:flex; align-items:flex-end; padding:10px;
@@ -319,8 +347,11 @@
     font-family:var(--font-ui); font-size:11px; font-weight:600; color:#fff;
     background:rgba(0,0,0,.4); padding:3px 7px; border-radius:99px; backdrop-filter:blur(4px);
   }
-  .result-title{ font-size:13.5px; font-weight:700; margin:0 0 3px; line-height:1.35; }
-  .result-meta{ font-family:var(--font-ui); font-size:11.5px; color:var(--muted); margin:0; }
+  .result-title{
+    font-size:13.5px; font-weight:700; margin:0 0 3px; line-height:1.35; min-height:2.7em; overflow-wrap:anywhere;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+  }
+  .result-meta{ font-family:var(--font-ui); font-size:11.5px; color:var(--muted); margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
   .empty-state{ text-align:center; padding:70px 30px; color:var(--muted); font-family:var(--font-ui); font-size:14px; line-height:1.7; }
 
@@ -1115,6 +1146,12 @@
      読み込み中・オフライン
   ============================================================ */
   /* 動画の後ろの背景（ぼかした表紙）。動画が届くまでと、横長の動画の上下の余白に見える */
+  /* スワイプを軽くする：動画の上に重なる小さな部品には、すりガラス（ぼかし）を使わない。
+     動画が動くたびに毎コマぼかし直すので、スマホでスクロールが重くなる。色を少し濃くして読みやすさは保つ */
+  .short-slide .badge, .short-slide .photo-count, .short-slide .speed-chip span, .result-thumb .badge, .result-duration{ backdrop-filter:none; -webkit-backdrop-filter:none; }
+  .feed-streak, #home-screen .icon-btn{ backdrop-filter:none; -webkit-backdrop-filter:none; background:rgba(0,0,0,.42); }
+  .short-slide .photo-count, .short-slide .speed-chip span, .result-duration{ background:rgba(0,0,0,.55); }
+  .short-slide .badge:not(.subject):not([class*="kind-"]), .result-thumb .badge:not(.subject):not([class*="kind-"]){ background:rgba(0,0,0,.42); }
   .slide-backdrop{ position:absolute; inset:-30px; z-index:0; filter:blur(22px) brightness(.55); transform:translateZ(0); pointer-events:none; }
   .video-status{
     position:absolute; inset:0; z-index:2; display:none; flex-direction:column; align-items:center; justify-content:center; gap:14px;
@@ -1239,6 +1276,15 @@
       </div>
     </div>
 
+    <div id="milestone-dialog" role="dialog" aria-modal="true" aria-labelledby="milestone-title">
+      <div class="nudge-card">
+        <h2 class="nudge-title" id="milestone-title">記念キャラを手に入れた！</h2>
+        <div class="milestone-list" id="milestone-list"></div>
+        <button class="study-btn primary full" id="milestone-see">図鑑で見る</button>
+        <button class="text-link" id="milestone-close">とじる</button>
+      </div>
+    </div>
+
     <div id="install-banner">
       <img class="ib-icon" src="icons/icon-192.png" alt="" />
       <div class="ib-text">
@@ -1267,7 +1313,6 @@
       <span class="active-filters" id="active-filters"></span>
       <button class="filter-clear" id="filter-clear" hidden>クリア</button>
     </div>
-    <div class="tag-row" id="popular-tags" aria-label="よく使われているハッシュタグ"></div>
     <div class="user-results" id="user-results" hidden>
       <div class="filter-label">ユーザー</div>
       <div id="user-results-list"></div>
@@ -1447,12 +1492,18 @@
       <p class="gacha-spins" id="gacha-spins"></p>
       <button class="study-btn primary full" id="gacha-spin">ガチャを回す</button>
       <button class="study-btn primary full" id="gacha-ok" hidden>OK</button>
-      <p class="settings-text gacha-rule">タイマーで5分勉強するごとに1回分もらえます（1日3回分まで）。もらった回数は、次の日になっても消えません。</p>
+      <p class="settings-text gacha-rule">タイマーで5分勉強するごとに1回分もらえます（1日3回分まで）。もらった回数は、次の日になっても消えません。<br>持っているキャラを押すと、アイコンの右下につけられます。</p>
 
       <div class="study-card gacha-book">
         <div class="record-section-title">図鑑</div>
         <p class="gacha-book-summary" id="gacha-book-summary"></p>
         <div class="gacha-grid" id="gacha-grid"></div>
+      </div>
+
+      <div class="study-card gacha-book" id="milestone-book">
+        <div class="record-section-title">記念キャラ</div>
+        <p class="gacha-book-summary" id="milestone-summary"></p>
+        <div class="gacha-grid" id="milestone-grid"></div>
       </div>
     </div>
   </section>
@@ -1556,7 +1607,7 @@
         <h1 class="post-form-title" id="user-title"></h1>
       </div>
       <div class="user-head">
-        <div class="avatar" id="user-avatar"></div>
+        <div id="user-avatar"></div>
         <button class="people-action" id="user-follow"></button>
         <button class="people-action" id="user-block">ブロック</button>
       </div>
@@ -1758,7 +1809,7 @@
         <div class="chip-row tag-list" id="post-tag-list"></div>
       </div>
 
-      <p class="post-note">※ 現在はデモ版です。投稿者名には最初に設定したアカウント名が使われます。投稿した動画・写真はこの端末の中にだけ保存され、他の人には見えません（サーバー対応後に公開されます）。</p>
+      <p class="post-note">投稿者名には、今のアカウント名が使われます。投稿した動画・写真は、みんなのホームに流れます。</p>
 
       <button class="post-submit" id="post-next">次へ</button>
     </div>
@@ -1801,7 +1852,7 @@
         <button class="sheet-close" id="music-sheet-close" aria-label="閉じる">×</button>
       </div>
       <div id="music-list"></div>
-      <p class="sheet-note">いまはゾーンNOWオリジナルのデモ音源です（アプリ内で作っているので著作権の心配はありません）。▶で試聴できます。</p>
+      <p class="sheet-note">ゾーンNOWオリジナルの音源です（アプリ内で作っているので著作権の心配はありません）。▶で試聴できます。</p>
     </div>
   </div>
 
@@ -2350,6 +2401,97 @@ function loadProfile(){
 // アイコン画像は自分でリサイズしたdata URLだけを受け付ける
 function isSafeAvatar(src){ return typeof src === 'string' && src.startsWith('data:image/'); }
 
+// ---- みんなに見えるアイコン（画像とお気に入りキャラ） ----
+// 画像はサーバー（投稿と同じ置き場の「自分のID/avatar/」）に置き、プロフィールに場所（avatar_path）を書く。
+// ほかの人の分は public_profiles でまとめて読み、この端末に控えておく（10分たったら読み直す）
+const PEOPLE_KEY = 'zonenow_people';
+const PEOPLE_REFRESH_MS = 10 * 60 * 1000;
+const AVATAR_PATH_RE = /^[0-9a-f-]{36}\/avatar\/[0-9]+\.jpg$/;
+let peopleCache = null;
+let myAccountIdKnown = null; // 自分のアカウントID（分かったら入れる。自分の分は端末の画像を使う）
+function loadPeople(){
+  if(!peopleCache){ const p = loadJSON(PEOPLE_KEY, {}); peopleCache = p && typeof p === 'object' ? p : {}; }
+  return peopleCache;
+}
+// お気に入りキャラ（ガチャ・記念キャラのどちらか）の絵文字。知らない名前なら出さない
+function favCharEmoji(id){
+  if(!id) return '';
+  const c = (typeof GACHA_CHARACTERS !== 'undefined' ? GACHA_CHARACTERS : []).find(x=> x.id === id)
+    || (typeof MILESTONE_CHARACTERS !== 'undefined' ? MILESTONE_CHARACTERS : []).find(x=> x.id === id);
+  return c ? c.emoji : '';
+}
+function avatarInfoOf(userId, isMe){
+  const me = loadProfile();
+  if(isMe || (userId && userId === myAccountIdKnown)){
+    return { src: me && isSafeAvatar(me.avatar) ? me.avatar : '', fav: me ? favCharEmoji(me.favChar) : '' };
+  }
+  const p = userId ? loadPeople()[userId] : null;
+  return { src: p && p.a && AVATAR_PATH_RE.test(p.a) ? postFileUrl(p.a) : '', fav: p ? favCharEmoji(p.f) : '' };
+}
+// アイコンのHTML（丸＋右下のキャラ）。userId が分かれば、あとからサーバーの画像に差し替える
+function avatarHtml({ userId = '', name = '', isMe = false, size = 44 } = {}){
+  const info = avatarInfoOf(userId, isMe);
+  if(userId && !isMe && ACCOUNT_ID_RE.test(userId)) requestPeople([userId]);
+  return `<span class="avatar-box" ${userId ? `data-avatar-user="${escapeHtml(userId)}"` : ''} ${isMe ? 'data-avatar-me="1"' : ''} data-avatar-name="${escapeHtml(name)}" style="--fav-size:${size}px">`
+    + `<div class="avatar">${info.src ? `<img src="${escapeHtml(info.src)}" alt="" loading="lazy" />` : escapeHtml((name || '？').charAt(0))}</div>`
+    + (info.fav ? `<span class="avatar-fav"><span>${info.fav}</span></span>` : '')
+    + `</span>`;
+}
+// 画面にあるアイコンを、新しく分かった画像・キャラに差し替える
+function refreshAvatars(){
+  document.querySelectorAll('.avatar-box').forEach(box=>{
+    const info = avatarInfoOf(box.dataset.avatarUser || '', box.dataset.avatarMe === '1');
+    const circle = box.querySelector('.avatar');
+    const img = circle.querySelector('img');
+    if(info.src){
+      if(!img || img.getAttribute('src') !== info.src) circle.innerHTML = `<img src="${escapeHtml(info.src)}" alt="" loading="lazy" />`;
+    } else if(img){
+      circle.textContent = (box.dataset.avatarName || '？').charAt(0);
+    }
+    let fav = box.querySelector('.avatar-fav');
+    if(info.fav){
+      if(!fav){ fav = document.createElement('span'); fav.className = 'avatar-fav'; box.appendChild(fav); }
+      fav.innerHTML = `<span>${info.fav}</span>`;
+    } else if(fav) fav.remove();
+  });
+}
+// ほかの人のアイコンを、まとめて読む（たくさん呼ばれても、少し待ってから1回にまとめる）
+const peopleWanted = new Set();
+let peopleTimer = null;
+function requestPeople(ids){
+  if(!cloudEnabled()) return;
+  const cache = loadPeople();
+  ids.forEach(id=>{
+    if(!ACCOUNT_ID_RE.test(id || '')) return;
+    const p = cache[id];
+    if(!p || Date.now() - (p.t || 0) > PEOPLE_REFRESH_MS) peopleWanted.add(id);
+  });
+  if(!peopleWanted.size || peopleTimer) return;
+  peopleTimer = setTimeout(loadWantedPeople, 250);
+}
+async function loadWantedPeople(){
+  peopleTimer = null;
+  const ids = [...peopleWanted].slice(0, 100);
+  ids.forEach(id=> peopleWanted.delete(id));
+  if(!ids.length) return;
+  try{
+    const client = await getCloud();
+    if(!client || !(await cloudUserId())) return;
+    const { data, error } = await client.rpc('public_profiles', { p_ids: ids });
+    if(error || !Array.isArray(data)) return; // 関数がまだない（SQLを実行する前）など：名前の頭文字のまま
+    const cache = loadPeople();
+    const now = Date.now();
+    ids.forEach(id=>{ cache[id] = { a:null, f:null, t:now }; });
+    data.forEach(r=>{ if(r && ACCOUNT_ID_RE.test(r.id)) cache[r.id] = { a: r.avatar_path || null, f: r.fav_char || null, t:now }; });
+    // 端末に控えるのは500人まで（古いものから捨てる）
+    const keys = Object.keys(cache);
+    if(keys.length > 500) keys.sort((x, y)=> (cache[x].t || 0) - (cache[y].t || 0)).slice(0, keys.length - 500).forEach(k=> delete cache[k]);
+    saveJSON(PEOPLE_KEY, cache);
+    refreshAvatars();
+  }catch(e){}
+  if(peopleWanted.size) peopleTimer = setTimeout(loadWantedPeople, 250);
+}
+
 // ---- 通知 ----
 // ・この端末の中で起きたできごと（連続記録など）：端末に保存（下の NOTIFY_KEY）
 // ・ほかの人からのいいね・コメント・フォロー：サーバー（notifications）がDBのトリガーで作る。読むのは loadCloudNotifications
@@ -2408,7 +2550,7 @@ function updateNotifyBadges(){
 }
 
 // アプリのバージョン（iPhoneアプリの版を上げるときは ios の MARKETING_VERSION もそろえる）
-const APP_VERSION = '1.0.1';
+const APP_VERSION = '1.1.0';
 
 // ---- どこで動いているか（ウェブ／iPhoneアプリ） ----
 // iPhoneアプリ（Capacitor）の中では window.Capacitor がある。ウェブ用の仕組み（Service Worker・ホーム画面に追加）は使わない
@@ -2513,11 +2655,17 @@ async function runSyncOp(client, userId, op){
   if(op.type === 'profile'){
     const p = loadProfile();
     if(!p) return;
-    const row = { id: userId, name: p.name, grade: p.grade, grade_other: (p.gradeOther || '').slice(0, 20), share_study: p.shareStudy !== false };
+    const row = { id: userId, name: p.name, grade: p.grade, grade_other: (p.gradeOther || '').slice(0, 20), share_study: p.shareStudy !== false,
+      avatar_path: AVATAR_PATH_RE.test(p.avatarPath || '') && p.avatarPath.startsWith(userId + '/') ? p.avatarPath : null,
+      fav_char: /^[a-z0-9]{1,20}$/.test(p.favChar || '') ? p.favChar : null };
     res = await client.from('profiles').upsert(row);
-    if(res.error && res.error.code === 'PGRST204'){ // まだ share_study の列がない（SQLを実行する前）：それ以外を送る
-      const { share_study, ...rest } = row;
-      res = await client.from('profiles').upsert(rest);
+    if(res.error && res.error.code === 'PGRST204'){ // まだアイコンの列がない（SQLを実行する前）：それ以外を送る
+      const { avatar_path, fav_char, ...noAvatar } = row;
+      res = await client.from('profiles').upsert(noAvatar);
+      if(res.error && res.error.code === 'PGRST204'){ // share_study の列もない
+        const { share_study, ...rest } = noAvatar;
+        res = await client.from('profiles').upsert(rest);
+      }
     }
   } else if(op.type === 'log_upsert'){
     const rows = loadStudyLog().filter(e=> !op.ids || op.ids.includes(e.id)).map(e=> studyLogRow(e, userId));
@@ -2663,6 +2811,8 @@ updateOfflineBanner();
 async function deleteCloudAccount(){
   const client = await getCloud();
   if(!client || !(await cloudUserId())) return;
+  const p = loadProfile();
+  if(p && AVATAR_PATH_RE.test(p.avatarPath || '')){ try{ await client.storage.from(POST_BUCKET).remove([p.avatarPath]); }catch(e){} }
   const { error } = await client.rpc('delete_my_account');
   if(error) throw error;
   // 端末のログイン情報（zonenow_auth）は、このあと「すべて削除」で消える
@@ -2851,6 +3001,7 @@ function closeConfirm(result){
   const resolve = confirmResolve;
   confirmResolve = null;
   if(resolve) resolve(result);
+  setTimeout(()=>{ if(typeof maybeCelebrateMilestones === 'function') maybeCelebrateMilestones(); }, 400); // 確認のあとに、次の確認が続かなければ
 }
 document.getElementById('confirm-ok').addEventListener('click', ()=> closeConfirm(true));
 document.getElementById('confirm-cancel').addEventListener('click', ()=> closeConfirm(false));
@@ -2970,6 +3121,7 @@ const NAV_PARENT = { search:'home', notifications:'profile', history:'record', p
 function showScreen(name){
   Object.values(screens).forEach(s=>s.classList.remove('active'));
   screens[name].classList.add('active');
+  if(typeof maybeCelebrateMilestones === 'function') setTimeout(maybeCelebrateMilestones, 0);
   if(name === 'record') renderRecordScreen();
   if(name === 'gacha') renderGachaScreen();
   if(name === 'profile') renderProfileScreen();
@@ -3084,7 +3236,7 @@ function createSlide(v){
 
     <div class="action-rail">
       <div class="avatar-wrap">
-        <div class="avatar">${isOwn && profile && isSafeAvatar(profile.avatar) ? `<img src="${escapeHtml(profile.avatar)}" alt="" />` : escapeHtml(v.creator.charAt(0))}</div>
+        ${avatarHtml({ userId: v.userId || '', name: v.creator, isMe: !!isOwn, size: 44 })}
         ${isOwn ? '' : `<button class="follow-badge ${following ? 'active' : ''}" data-role="follow" data-follow-key="${escapeHtml(followKeyOf(v))}">${icon(following ? 'check' : 'plus')}</button>`}
       </div>
       <button class="action-item ${counts.liked ? 'active' : ''}" data-role="like" aria-label="いいね">
@@ -3225,8 +3377,8 @@ function attachSlideEvents(slide, v){
 
   // いいね・保存（みんなの投稿はサーバーにも。同じ動画の他のスライドの表示もそろえる）
   slide.querySelector('[data-role="like"]').addEventListener('click', async ()=>{
-    if(v.cloud){ if(await toggleCloudReaction(v, 'likes')) tapFeedback(); return; }
-    if(toggleIdInList(LIKES_KEY, v.id)) tapFeedback();
+    if(v.cloud){ if(await toggleCloudReaction(v, 'likes')){ tapFeedback(); learnInterest(v, INTEREST.like); } return; }
+    if(toggleIdInList(LIKES_KEY, v.id)){ tapFeedback(); learnInterest(v, INTEREST.like); }
     syncEngagement(v.id);
   });
   slide.querySelector('[data-role="bookmark"]').addEventListener('click', async ()=>{
@@ -3239,7 +3391,7 @@ function attachSlideEvents(slide, v){
       saved = toggleIdInList(SAVES_KEY, v.id);
       syncEngagement(v.id);
     }
-    if(saved) tapFeedback();
+    if(saved){ tapFeedback(); learnInterest(v, INTEREST.save); }
     showToast(saved ? '保存しました（プロフィールから見られます）' : '保存を取り消しました');
   });
 
@@ -3279,9 +3431,12 @@ const feedObserver = new IntersectionObserver((entries)=>{
   entries.forEach(entry=>{
     const slide = entry.target;
     if(entry.isIntersecting && entry.intersectionRatio > 0.6){
-      if(currentSlide && currentSlide !== slide) deactivateSlide(currentSlide);
+      if(currentSlide && currentSlide !== slide){ learnFromDwell(currentSlide); deactivateSlide(currentSlide); }
       currentSlide = slide;
-      if(!feedList && isNearFeedEnd(slide)) appendFeedBatch(); // 一覧の並び順で見ているときは、ランダムな動画を足さない
+      if(isNearFeedEnd(slide)){
+        if(feedList) extendPostListBelow(); // 一覧の並び順で見ているときは、ランダムな動画ではなく一覧の続きを足す
+        else appendFeedBatch();
+      }
       syncFeedMedia(slide);
       if(screens.home.classList.contains('active')) enterSlide(slide);
       scheduleFeedTrim();
@@ -3308,7 +3463,8 @@ function scheduleFeedTrim(){
   }, FEED_TRIM_WAIT_MS);
 }
 function trimFeedBehind(){
-  if(feedList || !currentSlide || currentSlide.parentNode !== feedEl) return; // 一覧の並び順で見ているときは、戻れるように全部残す
+  if(feedList){ extendPostListAbove(); return; } // 一覧の並び順で見ているときは、消さずに（戻れるように）上の続きを足す
+  if(!currentSlide || currentSlide.parentNode !== feedEl) return;
   const slides = [...feedEl.children];
   const i = slides.indexOf(currentSlide);
   if(i < FEED_TRIM_AT) return;
@@ -3347,7 +3503,78 @@ function syncFollowButtons(key, follow){
 const FEED_BATCH_SIZE = 10;
 const FEED_RECENT_AVOID = 8; // 直近に出た動画はしばらく出さない（短い間隔での重複を防ぐ）
 function feedWeight(v, userGrade){
-  return gradeWeight(v, userGrade) * (v.cloud ? CLOUD_FEED_WEIGHT : 1);
+  return gradeWeight(v, userGrade) * (v.cloud ? CLOUD_FEED_WEIGHT : 1) * interestWeight(v);
+}
+
+// ---- 好みに合わせる（その人がよく見る種類・教科を、少しずつ出やすくする。この端末の中だけで覚える） ----
+// 最後まで見た・いいね・保存は「好き」、すぐ飛ばした・興味なしは「あまり」。古い好みは少しずつ薄れる。
+// 好みでも出やすさは最大3倍・最小0.4倍までにして、ほかの種類も必ず混ざるようにする（同じ種類ばかりにしない）
+const INTEREST_KEY = 'zonenow_interest';
+const INTEREST_DECAY = 0.97, INTEREST_MAX = 20, INTEREST_MIN = -10;
+const INTEREST = { complete:1, like:2, save:2, longWatch:0.3, quickSkip:-0.4, hide:-4 };
+const QUICK_SKIP_MS = 1500, LONG_WATCH_MS = 8000;
+let interestCache = null;
+function loadInterest(){
+  if(!interestCache){
+    const it = loadJSON(INTEREST_KEY, null);
+    interestCache = it && typeof it === 'object' ? { kind: it.kind || {}, subject: it.subject || {} } : { kind:{}, subject:{} };
+  }
+  return interestCache;
+}
+function learnInterest(v, amount){
+  if(!v || !amount) return;
+  const it = loadInterest();
+  [it.kind, it.subject].forEach(m=> Object.keys(m).forEach(k=>{
+    m[k] = Math.round(m[k] * INTEREST_DECAY * 1000) / 1000;
+    if(Math.abs(m[k]) < 0.01) delete m[k];
+  }));
+  const add = (m, k)=>{ if(k) m[k] = Math.max(INTEREST_MIN, Math.min(INTEREST_MAX, (m[k] || 0) + amount)); };
+  add(it.kind, kindOf(v));
+  add(it.subject, v.subject || '');
+  saveJSON(INTEREST_KEY, it);
+}
+function interestScoreOf(v){
+  const it = loadInterest();
+  return (it.kind[kindOf(v)] || 0) + 0.7 * (it.subject[v.subject || ''] || 0);
+}
+function interestWeight(v){
+  return Math.min(3, Math.max(0.4, Math.exp(interestScoreOf(v) / 8)));
+}
+// スワイプで次へ移ったとき：どれくらい見ていたかで好みを少し学ぶ
+function learnFromDwell(slide){
+  const at = Number(slide && slide.dataset.enteredAt);
+  if(!at) return;
+  delete slide.dataset.enteredAt;
+  const v = VIDEOS.find(x=> x.id === slide.dataset.id);
+  const ms = Date.now() - at;
+  if(ms < QUICK_SKIP_MS) learnInterest(v, INTEREST.quickSkip);
+  else if(ms >= LONG_WATCH_MS) learnInterest(v, INTEREST.longWatch);
+}
+
+// 選んだ動画を、同じ種類が3本続かないように・同じ人が2本続かないように・1回分（10本）で同じ種類が4本までになるように並べる。
+// 合う動画が足りないときは、あとから残りを入れる（動画が少なくても止まらない）
+const FEED_SAME_KIND_RUN = 2, FEED_SAME_KIND_PER_BATCH = 4;
+function arrangeForVariety(ordered, n, before){
+  const out = [], deferred = [], count = {};
+  const tail = before.slice();
+  const fits = v=>{
+    const k = kindOf(v);
+    const last = tail.slice(-FEED_SAME_KIND_RUN);
+    if(last.length === FEED_SAME_KIND_RUN && last.every(x=> kindOf(x) === k)) return false;
+    if(tail.length && tail[tail.length - 1].creator === v.creator) return false;
+    return (count[k] || 0) < FEED_SAME_KIND_PER_BATCH;
+  };
+  const place = v=>{ out.push(v); tail.push(v); count[kindOf(v)] = (count[kindOf(v)] || 0) + 1; };
+  for(const v of ordered){
+    if(out.length >= n) break;
+    if(fits(v)) place(v); else deferred.push(v);
+    // 先送りにしたものが、今なら入れられるか
+    for(let i = 0; i < deferred.length && out.length < n; ){
+      if(fits(deferred[i])) place(deferred.splice(i, 1)[0]); else i++;
+    }
+  }
+  while(out.length < n && deferred.length) place(deferred.shift());
+  return out;
 }
 function gradeWeight(v, userGrade){
   if(!userGrade) return 1;
@@ -3377,7 +3604,9 @@ function appendFeedBatch(){
     pool = visible.filter(v=> v.id !== lastId);
   }
   const userGrade = (loadProfile() || {}).grade;
-  const batch = pickWeighted(pool, Math.min(FEED_BATCH_SIZE, pool.length), v=> feedWeight(v, userGrade));
+  const before = [...feedEl.children].slice(-FEED_SAME_KIND_RUN).map(el=> VIDEOS.find(v=> v.id === el.dataset.id)).filter(Boolean);
+  const ordered = pickWeighted(pool, pool.length, v=> feedWeight(v, userGrade));
+  const batch = arrangeForVariety(ordered, Math.min(FEED_BATCH_SIZE, pool.length), before);
   batch.forEach(v=>{
     const slide = createSlide(v);
     feedEl.appendChild(slide);
@@ -3469,6 +3698,8 @@ function renderFeed(pinnedFirst){
 // スライドが画面に入ったとき：視聴本数を数え、一定本数ごとに勉強を促す。促さないときは再生
 function enterSlide(slide){
   if(!slide || isStudyNudgeOpen() || document.getElementById('intro-overlay').classList.contains('show')) return;
+  // もう再生中の動画には何もしない（スワイプが止まりきる途中で何度も呼ばれ、そのたびに最初に戻っていた）
+  if(slide.classList.contains('is-active')) return;
   if(!countedSlides.has(slide)){
     if(viewedCount === FIRST_TRY_AFTER && lastNudgeAt !== viewedCount && !loadJSON(FIRST_TRY_KEY, false) && !loadStudyLog().length && !timerState.startedAt){
       lastNudgeAt = viewedCount;
@@ -3549,6 +3780,7 @@ function activateSlide(slide){
   const video = slide.querySelector('video');
   const meter = slide.querySelector('.zone-meter-fill');
   if(video && feedEl.contains(slide) && video.paused){ endVideoStartWatch(slide); watchVideoStart(slide, video); }
+  if(feedEl.contains(slide)) slide.dataset.enteredAt = String(Date.now());
   // Zoneメーターが満タン=最後まで見た。視聴記録に残す（プレビューは記録しない）
   const onComplete = ()=>{ if(currentSlide === slide) recordWatch(slide.dataset.id); };
   if(video){
@@ -3845,6 +4077,7 @@ document.getElementById('nudge-continue').addEventListener('click', ()=>{
   usageEvent('「まだ見る」を選択');
   studyNudgeEl.classList.remove('show');
   resumeFeed();
+  maybeCelebrateMilestones();
 });
 document.getElementById('nudge-start').addEventListener('click', ()=>{
   usageEvent('「勉強を始める」を選択');
@@ -3923,6 +4156,7 @@ function canDeleteComment(c){
   return !!commentMyId && (c.userId === commentMyId || !!commentVideo.own);
 }
 function renderComments(){
+  if(commentMyId) myAccountIdKnown = commentMyId;
   const list = commentsOfCurrent();
   const me = loadProfile();
   const loading = commentVideo.cloud && cloudComments === null;
@@ -3931,7 +4165,7 @@ function renderComments(){
     const mine = commentVideo.cloud ? c.userId === commentMyId : true;
     return `
     <div class="comment-row">
-      <div class="avatar">${mine && me && isSafeAvatar(me.avatar) ? `<img src="${escapeHtml(me.avatar)}" alt="" />` : escapeHtml(c.author.charAt(0))}</div>
+      ${avatarHtml({ userId: commentVideo.cloud ? (c.userId || '') : '', name: c.author, isMe: mine && !!me, size: 34 })}
       <div class="comment-body">
         <div class="comment-meta">
           <b>${escapeHtml(c.author)}</b><span>${timeAgo(c.createdAt)}</span>
@@ -4105,6 +4339,7 @@ shareSheet.addEventListener('click', async (e)=>{
 
 // 「興味なし」：動画1本、またはそのクリエイターの動画を、フィードと検索に出さないようにする
 function hideFromFeed(v, what, message){
+  if(what !== 'creator') learnInterest(v, INTEREST.hide); // その種類・教科を少し出にくくする
   const key = what === 'creator' ? BLOCKED_CREATORS_KEY : HIDDEN_VIDEOS_KEY;
   const value = what === 'creator' ? v.creator : v.id;
   const list = loadJSON(key, []);
@@ -4268,35 +4503,47 @@ function renderFilterSummary(){
   document.getElementById('active-filters').textContent = parts.join('・');
   document.getElementById('filter-clear').hidden = !parts.length;
 }
-// よく使われているハッシュタグ（何も入れていないときだけ、上に横並びで出す。押すとそのタグで探す）
-const POPULAR_TAG_COUNT = 15;
-function renderPopularTags(){
-  const row = document.getElementById('popular-tags');
-  if(searchInput.value.trim()){ row.innerHTML = ''; return; }
-  const counts = new Map();
-  VIDEOS.forEach(v=>{ if(!isHiddenVideo(v)) new Set(hashtagListOf(v)).forEach(t=> counts.set(t, (counts.get(t) || 0) + 1)); });
-  const top = [...counts].filter(([t])=> !['勉強', '中学生', '高校生'].includes(t)).sort((a, b)=> b[1] - a[1]).slice(0, POPULAR_TAG_COUNT);
-  row.innerHTML = top.map(([t])=> `<button class="chip" data-popular-tag="${escapeHtml(t)}">#${escapeHtml(t)}</button>`).join('');
+// 検索の結果の並び：新しい順ではなく、探した言葉に合っている順（題名・ハッシュタグに入っているものを先に）。
+// 同じくらい合っているものは、その人がよく見る種類・教科を先にして、あとは開くたびに変わる順にする
+const SEARCH_SEED = Math.random();
+function searchOrderKey(id){
+  let h = Math.floor(SEARCH_SEED * 2147483647);
+  for(const c of String(id)) h = (h * 31 + c.charCodeAt(0)) | 0;
+  return h;
 }
-document.getElementById('popular-tags').addEventListener('click', e=>{
-  const chip = e.target.closest('[data-popular-tag]');
-  if(!chip) return;
-  searchInput.value = '#' + chip.dataset.popularTag;
-  usageEvent('人気のハッシュタグから検索');
-  renderResults();
-  scheduleUserSearch();
-});
-
+function searchRelevance(v, terms){
+  if(!terms.length) return 0;
+  const title = normalizeForSearch(v.title || '');
+  const tags = normalizeForSearch(hashtagListOf(v).join(' '));
+  const sub = normalizeForSearch([v.unit, v.creator].join(' '));
+  return terms.reduce((n, t)=> n + (title.includes(t) ? 3 : 0) + (tags.includes(t) ? 3 : 0) + (sub.includes(t) ? 2 : 0), 0);
+}
+function searchFiltersActive(){
+  return activeKind !== 'all' || activeGrade !== 'all' || activeSubject !== 'all' || activeUnit !== 'all';
+}
 function renderResults(){
   renderFilterSummary();
-  renderPopularTags();
-  const results = filteredVideos();
-  document.getElementById('result-count').textContent = `${results.length}件の動画`;
-  document.getElementById('empty-state').innerHTML = searchTerms().length
-    ? `「${escapeHtml(searchInput.value.trim())}」に合う動画がまだありません。<br>別の言葉や条件で探してみてください。`
-    : '条件に合う動画がまだありません。<br>条件を変えて探してみてください。';
+  const terms = searchTerms();
   const grid = document.getElementById('result-grid');
   const empty = document.getElementById('empty-state');
+  const count = document.getElementById('result-count');
+  // 何も入れていない・絞り込んでいないときは、一覧を出さない（新しい順に全部並べない）
+  if(!terms.length && !searchFiltersActive()){
+    renderPagedGrid(grid, [], resultCardHtml);
+    grid.style.display = 'none';
+    count.textContent = '';
+    empty.innerHTML = 'キーワード・#ハッシュタグ・ユーザー名で探すか、<br>「絞り込み」で種類や教科を選んでね';
+    empty.style.display = 'block';
+    return;
+  }
+  const results = filteredVideos()
+    .map(v=> ({ v, score:searchRelevance(v, terms), like:interestScoreOf(v), key:searchOrderKey(v.id) }))
+    .sort((a, b)=> b.score - a.score || b.like - a.like || a.key - b.key)
+    .map(r=> r.v);
+  count.textContent = `${results.length}件の動画`;
+  empty.innerHTML = terms.length
+    ? `「${escapeHtml(searchInput.value.trim())}」に合う動画がまだありません。<br>別の言葉や条件で探してみてください。`
+    : '条件に合う動画がまだありません。<br>条件を変えて探してみてください。';
   grid.style.display = results.length ? 'grid' : 'none';
   empty.style.display = results.length ? 'none' : 'block';
 
@@ -4408,6 +4655,29 @@ function renderFeedStreak(){
   el.classList.toggle('done', st.today > 0);
   el.innerHTML = `${icon(st.today ? 'check' : 'flame')}<span>${st.streak ? `連続${st.streak}日・` : ''}${todayText}</span>`;
 }
+// 投稿が何百本もある人だと、全部の画面を作るだけで重くなるので、押した動画の前後だけ作っておき、
+// 端に近づいたら続きを足す（下は見ているときすぐ、上はスワイプが止まってから。足した分だけ位置を合わせる）
+const POST_LIST_BEFORE = 3, POST_LIST_AFTER = 8, POST_LIST_STEP = 8;
+function postListSlide(v){
+  const slide = createSlide(v);
+  feedObserver.observe(slide);
+  return slide;
+}
+function extendPostListBelow(){
+  if(!feedList || feedList.to >= feedList.items.length) return;
+  const next = feedList.items.slice(feedList.to, feedList.to + POST_LIST_STEP);
+  next.forEach(v=> feedEl.appendChild(postListSlide(v)));
+  feedList.to += next.length;
+}
+function extendPostListAbove(){
+  if(!feedList || feedList.from <= 0 || !currentSlide || currentSlide.parentNode !== feedEl) return;
+  if(Array.prototype.indexOf.call(feedEl.children, currentSlide) > 1) return;
+  const from = Math.max(0, feedList.from - POST_LIST_STEP);
+  const first = feedEl.firstElementChild;
+  feedList.items.slice(from, feedList.from).forEach(v=> feedEl.insertBefore(postListSlide(v), first));
+  feedList.from = from;
+  feedEl.scrollTop = currentSlide.offsetTop; // 上に足した分だけ位置を合わせ、今の動画をそのまま見せる
+}
 function openPostList(ids, startId, title, back){
   const list = ids.map(id=> VIDEOS.find(v=> v.id === id)).filter(Boolean);
   const start = list.findIndex(v=> v.id === startId);
@@ -4415,14 +4685,11 @@ function openPostList(ids, startId, title, back){
   feedEl.querySelectorAll('.short-slide').forEach(s=>{ feedObserver.unobserve(s); deactivateSlide(s); });
   feedEl.innerHTML = '';
   currentSlide = null;
-  feedList = { title, back };
+  const from = Math.max(0, start - POST_LIST_BEFORE), to = Math.min(list.length, start + 1 + POST_LIST_AFTER);
+  feedList = { title, back, items:list, from, to };
   renderFeedListBar();
-  list.forEach(v=>{
-    const slide = createSlide(v);
-    feedEl.appendChild(slide);
-    feedObserver.observe(slide);
-  });
-  const target = feedEl.children[start];
+  list.slice(from, to).forEach(v=> feedEl.appendChild(postListSlide(v)));
+  const target = feedEl.children[start - from];
   syncFeedMedia(target);
   updateFeedEmpty();
   showScreen('home');
@@ -4474,7 +4741,7 @@ async function runUserSearch(q){
   userResultsEl.hidden = false;
   userResultsList.innerHTML = rows.length ? rows.map(u=>`
     <div class="user-row" role="button" tabindex="0" data-open-user="${escapeHtml(u.id)}" data-name="${escapeHtml(u.name)}">
-      <div class="avatar">${escapeHtml(u.name.charAt(0))}</div>
+      ${avatarHtml({ userId: u.id, name: u.name, isMe: u.id === myId, size: 40 })}
       <div class="user-row-name">${escapeHtml(u.name)}</div>
       ${u.id === myId ? '<span class="user-row-self">あなた</span>'
         : `<button class="user-follow-btn ${isFollowing(u.id) ? 'active' : ''}" data-follow-key="${escapeHtml(u.id)}" data-name="${escapeHtml(u.name)}">${isFollowing(u.id) ? 'フォロー中' : 'フォローする'}</button>`}
@@ -4513,7 +4780,7 @@ async function openUserProfile(user){
   if(from !== 'user') userScreenBack = from;
   userScreenTarget = user;
   document.getElementById('user-title').textContent = user.name;
-  document.getElementById('user-avatar').textContent = user.name.charAt(0);
+  document.getElementById('user-avatar').innerHTML = avatarHtml({ userId: user.id, name: user.name, size: 64 });
   const followBtn = document.getElementById('user-follow');
   followBtn.dataset.followKey = user.id;
   followBtn.classList.toggle('active', isFollowing(user.id));
@@ -4579,6 +4846,7 @@ const WATCH_LOG_MAX = 1000; // 端末の容量を圧迫しないよう古い記�
 function recordWatch(id){
   const v = VIDEOS.find(x=>x.id===id);
   if(!v) return;
+  learnInterest(v, INTEREST.complete);
   const log = loadJSON(WATCH_LOG_KEY, []);
   log.push({ subject: v.subject || '', grade: v.grade, duration: v.duration || 0, watchedAt: Date.now() });
   saveJSON(WATCH_LOG_KEY, log.slice(-WATCH_LOG_MAX));
@@ -4625,6 +4893,7 @@ function addStudyEntry(subject, subjectOther, seconds, date, source){
     return false;
   }
   if(date === localDateKey()) checkStudyMilestones();
+  checkMilestones();
   renderFeedStreak();
   if(typeof applyReminder === 'function') applyReminder({ silent:true }); // リマインドの文面（連続日数など）を新しくする
   tapFeedback('MEDIUM');
@@ -4856,6 +5125,123 @@ const GACHA_CHARACTERS = [
   { id:'dragon',    rarity:9,  emoji:'🐉',    name:'ごうかくリュウ',     weight:0.4 },
   { id:'phoenix',   rarity:10, emoji:'🔥',    name:'きせきのホウオウ',   weight:0.1 },
 ];
+// ---- 記念キャラ（ガチャでは出ない。条件を満たすともらえる） ----
+// 勉強時間（タイマーの分だけ）・連続日数（これまでのいちばん長い連続）・友達の数・招待・投稿・早く登録した人。
+// 一度もらったら、あとで条件を下回っても消えない。ガチャと同じ GACHA_KEY に入れる（バックアップにも入る）
+const EARLY_SIGNUP_UNTIL = new Date('2027-04-01T00:00:00+09:00').getTime(); // 2027年3月31日（日本時間）までに登録
+const INVITE_ACCEPTED_KEY = 'zonenow_invite_accepted'; // 自分の招待リンクから友達になった人の数（サーバーから）
+const INVITED_BY_LINK_KEY = 'zonenow_invited_by_link';  // 自分が招待リンクから友達になった
+const MILESTONE_CHARACTERS = [
+  { id:'hours10',   emoji:'🐣', name:'はじめのヒヨコ',     cond:'タイマーで合計10時間勉強',   stat:'hours',   goal:10 },
+  { id:'hours50',   emoji:'🐢', name:'コツコツカメ',       cond:'タイマーで合計50時間勉強',   stat:'hours',   goal:50 },
+  { id:'hours100',  emoji:'🦁', name:'ねばりのライオン',   cond:'タイマーで合計100時間勉強',  stat:'hours',   goal:100 },
+  { id:'hours1000', emoji:'🦄', name:'でんせつのユニコーン', cond:'タイマーで合計1000時間勉強', stat:'hours',   goal:1000 },
+  { id:'streak10',  emoji:'🐿️', name:'まいにちリス',       cond:'10日連続で勉強',            stat:'streak',  goal:10 },
+  { id:'streak50',  emoji:'🐧', name:'つづけるペンギン',   cond:'50日連続で勉強',            stat:'streak',  goal:50 },
+  { id:'streak100', emoji:'🐬', name:'ひゃくにちイルカ',   cond:'100日連続で勉強',           stat:'streak',  goal:100 },
+  { id:'streak365', emoji:'🐳', name:'いちねんクジラ',     cond:'1年（365日）連続で勉強',     stat:'streak',  goal:365 },
+  { id:'early',     emoji:'🌸', name:'はじまりのサクラ',   cond:'2027年3月31日までに登録',    stat:'early',   goal:1 },
+  { id:'friends10', emoji:'🐝', name:'なかまのミツバチ',   cond:'友達が10人',                stat:'friends', goal:10 },
+  { id:'friends50', emoji:'🐺', name:'むれのオオカミ',     cond:'友達が50人',                stat:'friends', goal:50 },
+  { id:'friends100',emoji:'🦩', name:'にぎやかフラミンゴ', cond:'友達が100人',               stat:'friends', goal:100 },
+  { id:'invite',    emoji:'🕊️', name:'てがみのハト',       cond:'招待リンクで友達になる',      stat:'invite',  goal:1 },
+  { id:'post',      emoji:'🦜', name:'はっしんオウム',     cond:'動画を投稿する',             stat:'post',    goal:1 },
+];
+function longestStudyStreak(){
+  const days = [...new Set(loadStudyLog().map(e=> e.date))].sort();
+  let best = 0, run = 0, prev = null;
+  for(const d of days){
+    const t = new Date(d + 'T00:00:00').getTime();
+    run = prev !== null && Math.round((t - prev) / 86400000) === 1 ? run + 1 : 1;
+    best = Math.max(best, run);
+    prev = t;
+  }
+  return best;
+}
+function milestoneStats(){
+  const profile = loadProfile();
+  return {
+    hours: loadStudyLog().filter(e=> e.source === 'timer').reduce((n, e)=> n + (Number(e.seconds) || 0), 0) / 3600,
+    streak: longestStudyStreak(),
+    friends: loadJSON(FRIENDS_KEY, []).length,
+    invite: (Number(loadJSON(INVITE_ACCEPTED_KEY, 0)) || 0) + (loadJSON(INVITED_BY_LINK_KEY, false) ? 1 : 0),
+    post: VIDEOS.some(v=> v.own && v.mediaType !== 'image') ? 1 : 0,
+    early: profile && (Number(profile.createdAt) || Date.now()) < EARLY_SIGNUP_UNTIL ? 1 : 0,
+  };
+}
+// 条件を満たした記念キャラを渡す（新しくもらったものは、お祝いの画面と通知で知らせる）
+const MILESTONES_ON = zonenowConfig.milestones !== false; // テストで止められるように
+function checkMilestones(){
+  if(!MILESTONES_ON || !loadProfile()) return [];
+  const g = loadGacha();
+  const st = milestoneStats();
+  const fresh = MILESTONE_CHARACTERS.filter(m=> !g.badges[m.id] && st[m.stat] >= m.goal);
+  if(!fresh.length){ maybeCelebrateMilestones(); return []; }
+  fresh.forEach(m=>{ g.badges[m.id] = Date.now(); });
+  g.celebrate = [...g.celebrate.filter(id=> !fresh.some(m=> m.id === id)), ...fresh.map(m=> m.id)];
+  saveGacha(g);
+  fresh.forEach(m=>{
+    addNotification('milestone', `記念キャラ「${m.name}」を手に入れました（${m.cond}）`, `milestone:${m.id}`);
+    usageEvent(`記念キャラ：${m.name}`);
+  });
+  if(screens.gacha.classList.contains('active')) renderMilestoneBook();
+  maybeCelebrateMilestones();
+  return fresh;
+}
+// ほかの画面（確認・使い方・声かけなど）が開いていないときに、お祝いを出す。開いていたら、次に画面を切り替えたときに出す
+function maybeCelebrateMilestones(){
+  const g = loadGacha();
+  if(!g.celebrate.length) return;
+  const busy = ['confirm-dialog', 'study-nudge', 'intro-overlay', 'milestone-dialog', 'upload-overlay']
+    .some(id=>{ const el = document.getElementById(id); return el && (el.classList.contains('show') || getComputedStyle(el).display !== 'none'); })
+    || document.querySelector('.sheet-overlay.show') || !screens.onboarding || screens.onboarding.classList.contains('active');
+  if(busy) return;
+  const list = g.celebrate.map(id=> MILESTONE_CHARACTERS.find(m=> m.id === id)).filter(Boolean);
+  document.getElementById('milestone-list').innerHTML = list.map(m=>`
+    <div class="milestone-row">
+      <div class="milestone-row-emoji">${m.emoji}</div>
+      <div><div class="milestone-row-name">${escapeHtml(m.name)}</div><div class="milestone-row-cond">${escapeHtml(m.cond)}</div></div>
+    </div>`).join('');
+  document.getElementById('milestone-dialog').classList.add('show');
+  tapFeedback('MEDIUM');
+}
+function closeMilestoneDialog(){
+  const g = loadGacha();
+  g.celebrate = [];
+  saveGacha(g);
+  document.getElementById('milestone-dialog').classList.remove('show');
+}
+document.getElementById('milestone-close').addEventListener('click', closeMilestoneDialog);
+document.getElementById('milestone-see').addEventListener('click', ()=>{
+  closeMilestoneDialog();
+  showScreen('gacha');
+  document.getElementById('milestone-book').scrollIntoView({ block:'start' });
+});
+// 図鑑の「記念キャラ」。まだのものは条件と、あとどれくらいかを出す
+function milestoneRest(m, st){
+  const left = m.goal - st[m.stat];
+  if(m.stat === 'hours') return `あと${Math.max(1, Math.ceil(left))}時間`;
+  if(m.stat === 'streak') return `いちばん長い連続 ${st.streak}日`;
+  if(m.stat === 'friends') return `あと${Math.max(1, Math.ceil(left))}人`;
+  return '';
+}
+function renderMilestoneBook(){
+  const g = loadGacha();
+  const st = milestoneStats();
+  const owned = MILESTONE_CHARACTERS.filter(m=> g.badges[m.id]).length;
+  document.getElementById('milestone-summary').textContent = `${owned} / ${MILESTONE_CHARACTERS.length} 体 もらいました`;
+  document.getElementById('milestone-grid').innerHTML = MILESTONE_CHARACTERS.map(m=>{
+    const has = !!g.badges[m.id];
+    const rest = has ? '' : milestoneRest(m, st);
+    return `
+    <div class="gacha-item milestone-item ${has ? 'tier-epic' : 'is-unowned'} ${has && (loadProfile() || {}).favChar === m.id ? 'is-fav' : ''}" data-milestone-id="${m.id}">
+      <div class="gacha-item-emoji">${has ? m.emoji : '？'}</div>
+      <div class="gacha-item-name">${has ? escapeHtml(m.name) : '？？？'}</div>
+      <div class="gacha-item-cond">${escapeHtml(m.cond)}${rest ? `<br>${escapeHtml(rest)}` : ''}</div>
+    </div>`;
+  }).join('');
+}
+
 // 前のプロトタイプ（同じサイトのいちばん上）で集めた分は、ウェブ版では最初に一度だけ引き継ぐ（プロトタイプ側は消さない）
 const PROTO_GACHA_KEYS = { spins:'zonenow_mvp_gacha_spins_available', collection:'zonenow_mvp_gacha_collection' };
 function loadGacha(){
@@ -4865,9 +5251,11 @@ function loadGacha(){
       spins: Math.max(0, Math.floor(Number(saved.spins) || 0)),
       daily: saved.daily && typeof saved.daily === 'object' ? saved.daily : { date:'', count:0 },
       collection: saved.collection && typeof saved.collection === 'object' ? saved.collection : {},
+      badges: saved.badges && typeof saved.badges === 'object' ? saved.badges : {},
+      celebrate: Array.isArray(saved.celebrate) ? saved.celebrate : [],
     };
   }
-  const fresh = { spins:0, daily:{ date:'', count:0 }, collection:{} };
+  const fresh = { spins:0, daily:{ date:'', count:0 }, collection:{}, badges:{}, celebrate:[] };
   try{
     const protoSpins = parseInt(localStorage.getItem(PROTO_GACHA_KEYS.spins) || '0', 10) || 0;
     const protoCollection = JSON.parse(localStorage.getItem(PROTO_GACHA_KEYS.collection) || 'null');
@@ -4933,7 +5321,7 @@ function renderGachaBook(){
   document.getElementById('gacha-grid').innerHTML = GACHA_CHARACTERS.map(c=>{
     const count = Number(g.collection[c.id]) || 0;
     return `
-    <div class="gacha-item ${gachaTier(c.rarity)} ${count ? '' : 'is-unowned'}" data-gacha-id="${c.id}">
+    <div class="gacha-item ${gachaTier(c.rarity)} ${count ? '' : 'is-unowned'} ${count && (loadProfile() || {}).favChar === c.id ? 'is-fav' : ''}" data-gacha-id="${c.id}">
       ${count > 1 ? `<span class="gacha-item-count">×${count}</span>` : ''}
       <div class="gacha-item-emoji">${count ? c.emoji : '？'}</div>
       <div class="gacha-item-stars">★${c.rarity}</div>
@@ -4954,8 +5342,32 @@ function renderGachaScreen(){
   }
   renderGachaSpins();
   renderGachaBook();
+  renderMilestoneBook();
 }
 document.getElementById('gacha-ok').addEventListener('click', renderGachaScreen);
+async function chooseFavChar(id){
+  const c = GACHA_CHARACTERS.find(x=> x.id === id) || MILESTONE_CHARACTERS.find(x=> x.id === id);
+  const p = loadProfile();
+  if(!c || !p) return;
+  if(p.favChar === id){
+    if(!await confirmDialog(`${c.emoji}「${c.name}」を、アイコンからはずしますか？`, 'はずす')) return;
+    saveJSON(PROFILE_KEY, { ...loadProfile(), favChar:'' });
+    showToast('アイコンのキャラをはずしました');
+  } else {
+    if(!await confirmDialog(`${c.emoji}「${c.name}」を、アイコンの右下につけますか？（みんなにも見えます）`, 'つける')) return;
+    saveJSON(PROFILE_KEY, { ...loadProfile(), favChar:id });
+    usageEvent(`お気に入りキャラ：${c.name}`);
+    showToast(`${c.emoji}をアイコンにつけました`);
+  }
+  queueSync({ type:'profile' });
+  refreshAvatars();
+  renderGachaBook();
+  renderMilestoneBook();
+}
+['gacha-grid', 'milestone-grid'].forEach(gridId=> document.getElementById(gridId).addEventListener('click', e=>{
+  const item = e.target.closest('.gacha-item:not(.is-unowned)');
+  if(item) chooseFavChar(item.dataset.gachaId || item.dataset.milestoneId);
+}));
 document.getElementById('gacha-open').addEventListener('click', ()=> showScreen('gacha'));
 document.getElementById('gacha-back').addEventListener('click', ()=> showScreen('record'));
 document.getElementById('gacha-spin').addEventListener('click', async ()=>{
@@ -5202,7 +5614,7 @@ document.getElementById('record-reset').addEventListener('click', async ()=>{
 });
 
 // ---- 通知画面：開いたら既読にする ----
-const NOTIFY_ICONS = { streak:'flame', like:'heart', comment:'comment', follow:'user' };
+const NOTIFY_ICONS = { streak:'flame', like:'heart', comment:'comment', follow:'user', milestone:'gift' };
 document.getElementById('notify-empty-icon').innerHTML = icon('bell');
 function renderNotificationsScreen(){
   const local = loadNotifications();
@@ -5535,6 +5947,7 @@ document.getElementById('preview-post').addEventListener('click', async ()=>{
     showScreen('home');
     usageEvent(`投稿（${published.mediaType === 'image' ? '写真' : '動画'}）`);
     showToast('投稿しました！みんなのフィードに流れます');
+    checkMilestones();
     return;
   }
 
@@ -5885,7 +6298,7 @@ document.getElementById('bulk-submit').addEventListener('click', async ()=>{
     renderResults();
     tapFeedback('MEDIUM');
   }
-  if(done) usageEvent(`まとめて投稿（${done}本）`);
+  if(done){ usageEvent(`まとめて投稿（${done}本）`); checkMilestones(); }
   showToast(failed ? `${done}本を投稿しました。送れなかった動画が${failed}本あります（もう一度押すと送り直します）` : `${done}本を投稿しました！`);
 });
 
@@ -5993,6 +6406,7 @@ async function loadCloudPosts(){
   }
 
   loadCloudStats(VIDEOS.filter(v=> v.cloud).map(v=> v.id));
+  checkMilestones(); // 自分の投稿が読み込めたので「動画を投稿する」を確かめる
   const shared = !SHARED_VIDEO && SHARED_VIDEO_ID && !sharedCloudShown ? VIDEOS.find(v=> v.cloud && v.id === SHARED_VIDEO_ID) : null;
   const current = currentSlide && VIDEOS.find(v=> v.id === currentSlide.dataset.id);
   if(shared){ sharedCloudShown = true; renderFeed(shared); }
@@ -7154,6 +7568,7 @@ document.getElementById('onboarding-submit').addEventListener('click', async ()=
   queueSync({ type:'profile' });
   renderFeedStreak();
   acceptPendingInvite(); // 招待リンクで開いた人は、登録できたらすぐ友達に
+  checkMilestones(); // 早く登録した人の記念キャラなど
   if(!profileEditMode && loadStudyLog().length) queueSync({ type:'log_upsert' }); // 前から端末にあった記録も送る
 
   if(profileEditMode){
@@ -7197,6 +7612,7 @@ document.getElementById('intro-start').addEventListener('click', ()=>{
   introEl.classList.remove('show');
   usageEvent('使い方の説明→動画を見てみる');
   resumeFeed();
+  setTimeout(maybeCelebrateMilestones, 400);
   const p = loadProfile();
   if(p) showToast(`ようこそ、${p.name}さん。上にスワイプしてみよう`);
   setTimeout(maybeSuggestReminder, 1500);
@@ -7225,6 +7641,14 @@ function renderProfileScreen(){
   if(!p) return;
 
   const avatarEl = document.getElementById('profile-avatar');
+  const favEmoji = favCharEmoji(p.favChar);
+  const favEl = document.querySelector('.profile-avatar .avatar-fav');
+  document.querySelector('.profile-avatar').classList.toggle('has-fav', !!favEmoji);
+  if(favEmoji){
+    const el = favEl || Object.assign(document.createElement('span'), { className:'avatar-fav' });
+    el.innerHTML = `<span>${favEmoji}</span>`;
+    if(!favEl) avatarEl.after(el);
+  } else if(favEl) favEl.remove();
   avatarEl.textContent = '';
   if(isSafeAvatar(p.avatar)){
     const img = document.createElement('img');
@@ -7283,6 +7707,24 @@ function renderProfileGrid(){
     : 'まだ保存した動画はありません。動画の右側の保存ボタンで、あとで見返したい動画を保存できます。';
 }
 
+// 消した投稿のカードだけ取り除く（一覧を作り直すと、いちばん上に戻されてしまうため）
+function removeFromProfileGrid(id){
+  const grid = document.getElementById('profile-grid');
+  const st = pagedGrids.get(grid);
+  const card = grid.querySelector(`.result-card[data-id="${CSS.escape(id)}"]`);
+  const wrap = card && (card.closest('.card-wrap') || card);
+  if(!st || !wrap){ renderProfileGrid(); return; }
+  const shown = st.items.slice(0, st.count).some(v=> v.id === id);
+  st.items = st.items.filter(v=> v.id !== id);
+  if(shown) st.count--;
+  if(gridMoreObserver) gridMoreObserver.unobserve(wrap);
+  const wasLast = wrap === grid.lastElementChild;
+  wrap.remove();
+  if(!st.items.length){ renderProfileGrid(); return; }
+  document.getElementById('profile-posts-count').textContent = ownPosts().length;
+  // 続きを足す目印（いちばん下のカード）を消したときは、新しい下のカードを見張る
+  if(wasLast && st.count < st.items.length && gridMoreObserver && grid.lastElementChild) gridMoreObserver.observe(grid.lastElementChild);
+}
 document.querySelectorAll('.profile-tab').forEach(btn=>{
   btn.addEventListener('click', ()=>{ profileTab = btn.dataset.profileTab; renderProfileGrid(); });
 });
@@ -7290,9 +7732,10 @@ document.getElementById('profile-grid').addEventListener('click', async (e)=>{
   const del = e.target.closest('[data-delete-post]');
   if(del){
     if(!await confirmDialog('この投稿を削除しますか？元に戻せません。', '削除する')) return;
-    try{ await deleteOwnPost(del.dataset.deletePost); }
+    const id = del.dataset.deletePost;
+    try{ await deleteOwnPost(id); }
     catch(err){ showToast('削除できませんでした。電波の状態を確かめて、もう一度試してね'); return; }
-    renderProfileGrid();
+    removeFromProfileGrid(id);
     showToast('投稿を削除しました');
     return;
   }
@@ -7322,6 +7765,12 @@ function loadCloudFriends(){
       })));
       document.getElementById('profile-friends-count').textContent = data.length;
       renderProfileInvite();
+      // 自分の招待リンクから友達になった人の数（関数がまだない＝SQLを実行する前は、数えない）
+      try{
+        const res = await client.rpc('my_invite_accepted');
+        if(!res.error && res.data != null) saveJSON(INVITE_ACCEPTED_KEY, Number(res.data) || 0);
+      }catch(e){}
+      checkMilestones();
       if(screens.people.classList.contains('active') && peopleTab === 'friends') renderPeopleScreen();
     }catch(e){
       // 電波がないなど：前に読んだ分を出しておく
@@ -7421,6 +7870,8 @@ function acceptPendingInvite(){
       list.push({ id: inviter.id, name: inviter.name || '友達' });
       saveJSON(FOLLOW_KEY, list);
       usageEvent('招待リンクから友達になった');
+      saveJSON(INVITED_BY_LINK_KEY, true);
+      checkMilestones();
       showToast(`${inviter.name || '招待した人'}さんと友達になりました！お互いの勉強時間が見られます`);
       loadCloudFriends();
       loadCloudFollowers();
@@ -7459,7 +7910,7 @@ function renderPeopleScreen(){
       const back = isFollowing(f.id);
       return `
       <div class="people-row is-user" data-open-user="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}">
-        <div class="avatar">${escapeHtml(f.name.charAt(0))}</div>
+        ${avatarHtml({ userId: f.id, name: f.name, size: 42 })}
         <div class="people-name">${escapeHtml(f.name)}</div>
         <button class="people-action ${back ? '' : 'primary'}" data-follow-back="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}">${back ? 'フォロー中' : 'フォローする'}</button>
       </div>`;
@@ -7475,7 +7926,7 @@ function renderPeopleScreen(){
     const friends = loadJSON(FRIENDS_KEY, []);
     document.getElementById('people-list').innerHTML = friends.map(f=>`
       <div class="people-row is-user friend-row" data-open-user="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}">
-        <div class="avatar">${escapeHtml(f.name.charAt(0))}</div>
+        ${avatarHtml({ userId: f.id, name: f.name, size: 42 })}
         <div class="friend-info">
           <div class="people-name">${escapeHtml(f.name)}</div>
           <div class="friend-study ${f.today ? 'studied' : ''}">${escapeHtml(friendStudyText(f))}</div>
@@ -7492,7 +7943,7 @@ function renderPeopleScreen(){
     const key = followKeyOfEntry(e), name = followNameOfEntry(e);
     return `
     <div class="people-row ${typeof e === 'string' ? '' : 'is-user'}" ${typeof e === 'string' ? '' : `data-open-user="${escapeHtml(key)}"`} data-name="${escapeHtml(name)}">
-      <div class="avatar">${escapeHtml(name.charAt(0))}</div>
+      ${avatarHtml({ userId: typeof e === 'string' ? '' : key, name, size: 42 })}
       <div class="people-name">${escapeHtml(name)}</div>
       <button class="people-action" data-unfollow="${escapeHtml(key)}" data-name="${escapeHtml(name)}">フォロー解除</button>
     </div>`;
@@ -7567,18 +8018,49 @@ document.getElementById('profile-avatar-input').addEventListener('change', async
   e.target.value = '';
   if(!file) return;
   if(!file.type.startsWith('image/')){ showToast('画像ファイルを選んでください'); return; }
-  try{
-    const avatar = await resizeImageToDataUrl(file, AVATAR_SIZE);
-    if(!saveJSON(PROFILE_KEY, { ...loadProfile(), avatar })){
-      showToast('この端末では保存できませんでした');
-      return;
-    }
-    renderProfileScreen();
-    showToast('アイコンを変更しました');
-  }catch(err){
-    showToast('この画像は読み込めませんでした');
+  let avatar;
+  try{ avatar = await resizeImageToDataUrl(file, AVATAR_SIZE); }
+  catch(err){ showToast('この画像は読み込めませんでした'); return; }
+  if(!saveJSON(PROFILE_KEY, { ...loadProfile(), avatar, avatarPending:true })){
+    showToast('この端末では保存できませんでした');
+    return;
   }
+  renderProfileScreen();
+  refreshAvatars();
+  usageEvent('アイコンを変更');
+  const shared = await uploadMyAvatar();
+  showToast(shared || !cloudEnabled() ? 'アイコンを変更しました' : 'アイコンを変更しました（みんなに見えるのは、電波があるときに開いたあとです）');
 });
+// 自分のアイコン画像をサーバーに置いて、プロフィールに場所を書く（前の画像は消す）。できたら true
+let avatarUploading = null;
+function uploadMyAvatar(){
+  if(avatarUploading) return avatarUploading;
+  avatarUploading = (async ()=>{
+    const p = loadProfile();
+    if(!cloudEnabled() || !p || !p.avatarPending || !isSafeAvatar(p.avatar)) return false;
+    try{
+      const userId = await ensureAccount();
+      myAccountIdKnown = userId;
+      const blob = await (await fetch(p.avatar)).blob();
+      const path = `${userId}/avatar/${Date.now()}.jpg`;
+      await uploadPostFile(path, blob.type === 'image/jpeg' ? blob : new Blob([blob], { type:'image/jpeg' }), ()=>{});
+      const old = p.avatarPath;
+      const now = loadProfile();
+      if(now.avatar !== p.avatar) return false; // 送っている間に、また変えた（そちらを送る）
+      saveJSON(PROFILE_KEY, { ...now, avatarPath:path, avatarPending:false });
+      queueSync({ type:'profile' });
+      if(old && old !== path && AVATAR_PATH_RE.test(old)){
+        getCloud().then(client=> client.storage.from(POST_BUCKET).remove([old])).catch(()=>{});
+      }
+      return true;
+    }catch(e){
+      return false; // 電波がないなど：次に開いたときにもう一度送る
+    }finally{
+      avatarUploading = null;
+    }
+  })();
+  return avatarUploading;
+}
 
 // ---- 設定画面 ----
 document.getElementById('settings-version').textContent = `ゾーンNOW バージョン ${APP_VERSION}（${APP_KIND_LABEL}）`;
@@ -7793,7 +8275,7 @@ document.getElementById('settings-hidden-reset').addEventListener('click', ()=>{
 
 // バックアップ：記録や設定をファイルに書き出す／読み込む（投稿した動画・写真は大きいので含めない）
 const BACKUP_KEYS = [PROFILE_KEY, STUDY_LOG_KEY, FOLLOW_KEY, LIKES_KEY, SAVES_KEY,
-  COMMENTS_KEY, HIDDEN_VIDEOS_KEY, BLOCKED_CREATORS_KEY, NOTIFY_KEY, AI_CHAT_KEY, GACHA_KEY];
+  COMMENTS_KEY, HIDDEN_VIDEOS_KEY, BLOCKED_CREATORS_KEY, NOTIFY_KEY, AI_CHAT_KEY, GACHA_KEY, INTEREST_KEY];
 document.getElementById('backup-export').addEventListener('click', async ()=>{
   const data = {};
   BACKUP_KEYS.forEach(k=>{ const v = loadJSON(k, null); if(v !== null) data[k] = v; });
@@ -7913,7 +8395,7 @@ document.addEventListener('visibilitychange', ()=>{
 });
 window.addEventListener('pagehide', ()=>{ if(usageSession) flushUsage('終了'); });
 
-if(cloudEnabled() && loadProfile()) startCloud();
+if(cloudEnabled() && loadProfile()){ startCloud(); setTimeout(uploadMyAvatar, 3000); }
 feedStreakReady = true;
 renderFeedStreak();
 // 日付が変わったら「今日」の数字を新しくする（アプリに戻ってきたとき）
@@ -7926,6 +8408,8 @@ setTimeout(async ()=>{
   if(!termsAgreed()){ await askTermsAgreement(); return; }
   if(!(await askToFinishTimer())) maybeSuggestReminder();
 }, 1200);
+// 記念キャラ：これまでの記録で、もう条件を満たしているもの（アップデートの前からの記録も数える）
+setTimeout(checkMilestones, 2500);
 
 
 // ---- PWA: ホーム画面追加バナー ----

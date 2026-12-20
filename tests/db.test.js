@@ -78,6 +78,17 @@ const before = psql(`select updated_at from profiles where id = '${A}'`);
 as(A, `update profiles set goal_minutes = 60 where id = '${A}'`);
 check('更新すると updated_at が変わる', psql(`select updated_at from profiles where id = '${A}'`) !== before);
 
+state.section = 'みんなに見えるアイコン';
+check('自分のフォルダのアイコン画像を、プロフィールに書ける', as(A, `update profiles set avatar_path = '${A}/avatar/1734567890123.jpg', fav_char = 'hours10' where id = '${A}'`).ok
+  && psql(`select avatar_path from profiles where id = '${A}'`) === `${A}/avatar/1734567890123.jpg`);
+check('ほかの人のフォルダの画像は書けない', !as(A, `update profiles set avatar_path = '${B}/avatar/1.jpg' where id = '${A}'`).ok);
+check('アイコン以外の場所（投稿の動画など）は書けない', !as(A, `update profiles set avatar_path = '${A}/post1/0.mp4' where id = '${A}'`).ok);
+check('お気に入りキャラの名前は英小文字と数字だけ', !as(A, `update profiles set fav_char = '<script>' where id = '${A}'`).ok);
+const pub = as(B, `select id, name, avatar_path, fav_char from public.public_profiles(array['${A}', '${B}']::uuid[]) order by name`).out;
+check('ほかの人のアイコン（名前・画像・キャラ）が読める', pub.includes(`${A}|あおい2|${A}/avatar/1734567890123.jpg|hours10`), pub);
+check('学年などは見えない（返すのは名前・画像・キャラだけ）', !as(B, `select grade from public.public_profiles(array['${A}']::uuid[])`).ok);
+check('ログインしていないと読めない', !as(null, `select * from public.public_profiles(array['${A}']::uuid[])`).ok || as(null, `select count(*) from public.public_profiles(array['${A}']::uuid[])`).out === '0');
+
 state.section = '勉強の記録';
 const ins = as(A, `insert into study_logs (id, subject, seconds, date, source) values ('abc123', 'math', 1800, '2026-10-19', 'timer')`);
 check('自分の記録を追加できる（user_id は自動で自分）', ins.ok && psql(`select user_id from study_logs where id = 'abc123'`) === A, ins.err);
@@ -270,6 +281,9 @@ check('お互いにフォローになり、友達になる', friendsOf(G).out.st
 check('招待した人には「フォローされました」の通知が届く', as(F, `select count(*) from notifications where type = 'follow' and actor_id = '${G}'`).out === '1');
 check('もう一度開いても、エラーにならず同じ結果', as(G, `select id from public.accept_invite('${codeF.out}')`).out === F && psql(`select count(*) from follows where (follower_id, followee_id) in (('${F}', '${G}'), ('${G}', '${F}'))`) === '2');
 check('ログインしていないと使えない', !as(null, `select * from public.accept_invite('${codeF.out}')`).ok);
+check('招待リンクから友達になった人の数を、招待した本人が見られる（同じ人が何度開いても1人）', as(F, 'select public.my_invite_accepted()').out === '1');
+check('招待していない人は0人', as(G, 'select public.my_invite_accepted()').out === '0');
+check('ログインしていないと数は見られない', !as(null, 'select public.my_invite_accepted()').ok || as(null, 'select public.my_invite_accepted()').out === '0');
 psql(`delete from auth.users where id in ('${F}', '${G}');`);
 check('退会すると合言葉も消える', psql('select count(*) from invites') === '0');
 

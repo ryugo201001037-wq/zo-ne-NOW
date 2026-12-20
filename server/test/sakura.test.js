@@ -85,7 +85,7 @@ test('さくら：写真は data URL にして今回の質問に付ける', asyn
     body.messages = [{ role: 'user', content: '前の質問' }, { role: 'assistant', content: '前の答え' }, { role: 'user', content: 'この問題' }];
     await readEvents(await s.call(ask(body)));
     const msgs = s.state.received[0].body.messages;
-    assert.equal(s.state.received[0].body.model, 'preview/Kimi-K2.6', '写真付きの質問は、画像を読めるモデルに送る');
+    assert.equal(s.state.received[0].body.model, 'preview/Qwen3-VL-30B-A3B-Instruct', '写真付きの質問は、画像を読めるモデルに送る');
     assert.equal(msgs[1].content, '前の質問', '前の質問には付けない');
     assert.deepEqual(msgs[3].content, [
       { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,aGVsbG8=' } },
@@ -102,6 +102,16 @@ test('さくら：画像を読めるモデルは設定で変えられる', async
     await readEvents(await s.call(ask(question('続きを教えて'))));
     assert.equal(s.state.received[0].body.model, 'preview/Qwen3-VL-30B-A3B-Instruct');
     assert.equal(s.state.received[1].body.model, 'gpt-oss-120b', '文字だけの質問は gpt-oss のまま');
+  } finally { s.close(); }
+});
+
+test('さくら：写真用のモデルが終わっていたら、次のモデルで答える', async () => {
+  const s = await fakeSakura(body => (body.model === 'preview/old-vision' ? { status: 400, body: '{"error":{"message":"This model is not available."}}' } : { chunks: [{ content: 'OK' }] }));
+  try {
+    s.env.SAKURA_VISION_MODEL = 'preview/old-vision, preview/new-vision';
+    const events = await quiet(async () => readEvents(await s.call(ask(question('この問題', { image: { mediaType: 'image/png', data: 'aGVsbG8=' } })))));
+    assert.deepEqual(s.state.received.map(r => r.body.model), ['preview/old-vision', 'preview/new-vision']);
+    assert.ok(JSON.stringify(events).includes('OK'), '次のモデルの答えが届く');
   } finally { s.close(); }
 });
 

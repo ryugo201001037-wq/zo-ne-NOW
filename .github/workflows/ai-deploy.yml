@@ -120,7 +120,7 @@ jobs:
             echo "---- さくらで今使えるモデル ----"
             curl -s -m 30 https://api.ai.sakura.ad.jp/v1/models -H "Authorization: Bearer $SAKURA_API_KEY" \
               | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);(j.data||[]).forEach(m=>console.log(m.id))}catch(e){console.log(s.slice(0,300))}})'
-            VISION=$(sed -n 's/^SAKURA_VISION_MODEL = "\(.*\)"/\1/p' wrangler.toml)
+            VISION=$(sed -n 's/^SAKURA_VISION_MODEL = "\(.*\)"/\1/p' wrangler.toml | cut -d, -f1)
             echo "---- 写真用のモデル（$VISION）に、さくらへ直接聞いた結果 ----"
             curl -s -m 60 -o sakura.txt -w 'HTTP %{http_code}\n' https://api.ai.sakura.ad.jp/v1/chat/completions \
               -H "Authorization: Bearer $SAKURA_API_KEY" -H 'Content-Type: application/json' \

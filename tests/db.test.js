@@ -78,6 +78,17 @@ const before = psql(`select updated_at from profiles where id = '${A}'`);
 as(A, `update profiles set goal_minutes = 60 where id = '${A}'`);
 check('更新すると updated_at が変わる', psql(`select updated_at from profiles where id = '${A}'`) !== before);
 
+state.section = 'みんなに見えるアイコン';
+check('自分のフォルダのアイコン画像を、プロフィールに書ける', as(A, `update profiles set avatar_path = '${A}/avatar/1734567890123.jpg', fav_char = 'hours10' where id = '${A}'`).ok
+  && psql(`select avatar_path from profiles where id = '${A}'`) === `${A}/avatar/1734567890123.jpg`);
+check('ほかの人のフォルダの画像は書けない', !as(A, `update profiles set avatar_path = '${B}/avatar/1.jpg' where id = '${A}'`).ok);
+check('アイコン以外の場所（投稿の動画など）は書けない', !as(A, `update profiles set avatar_path = '${A}/post1/0.mp4' where id = '${A}'`).ok);
+check('お気に入りキャラの名前は英小文字と数字だけ', !as(A, `update profiles set fav_char = '<script>' where id = '${A}'`).ok);
+const pub = as(B, `select id, name, avatar_path, fav_char from public.public_profiles(array['${A}', '${B}']::uuid[]) order by name`).out;
+check('ほかの人のアイコン（名前・画像・キャラ）が読める', pub.includes(`${A}|あおい2|${A}/avatar/1734567890123.jpg|hours10`), pub);
+check('学年などは見えない（返すのは名前・画像・キャラだけ）', !as(B, `select grade from public.public_profiles(array['${A}']::uuid[])`).ok);
+check('ログインしていないと読めない', !as(null, `select * from public.public_profiles(array['${A}']::uuid[])`).ok || as(null, `select count(*) from public.public_profiles(array['${A}']::uuid[])`).out === '0');
+
 state.section = '勉強の記録';
 const ins = as(A, `insert into study_logs (id, subject, seconds, date, source) values ('abc123', 'math', 1800, '2026-10-19', 'timer')`);
 check('自分の記録を追加できる（user_id は自動で自分）', ins.ok && psql(`select user_id from study_logs where id = 'abc123'`) === A, ins.err);

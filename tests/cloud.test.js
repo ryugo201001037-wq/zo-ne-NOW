@@ -240,6 +240,11 @@ function startFakeSupabase() {
       fake.inviteProfileSeen = fake.profiles.has(uid); // 招待した人への通知に名前が出るよう、先に名前が届いているか
       return send(200, [{ id: inviter, name: (fake.profiles.get(inviter) || {}).name || '' }]);
     }
+    if (p === '/rest/v1/rpc/public_profiles' && req.method === 'POST') {
+      fake.publicProfileCalls = (fake.publicProfileCalls || 0) + 1;
+      const ids = (body && body.p_ids) || [];
+      return send(200, ids.map(id => fake.profiles.get(id)).filter(Boolean).map(r => ({ id: r.id, name: r.name, avatar_path: r.avatar_path || null, fav_char: r.fav_char || null })));
+    }
     if (p === '/rest/v1/rpc/my_followers' && req.method === 'POST') {
       return send(200, fake.follows.filter(f => f.followee_id === uid).map(f => ({ id: f.follower_id, name: (fake.profiles.get(f.follower_id) || {}).name || '' })));
     }
@@ -306,6 +311,25 @@ function startFakeSupabase() {
   check('ログイン情報が端末に保存される', await page.evaluate(() => !!localStorage.getItem('zonenow_auth')));
   await page.reload(); await page.waitForTimeout(500);
   check('次からは自動でログイン（登録し直さない）', (await active(page)) === 'home-screen' && fake.signups === 1);
+
+  // ========== みんなに見えるアイコン ==========
+  state.section = 'アイコン';
+  await nav(page, 'profile');
+  const avatarPng = require('fs').readFileSync(require('path').join(__dirname, 'assets', 'landscape.png'));
+  await page.setInputFiles('#profile-avatar-input', { name: 'me.png', mimeType: 'image/png', buffer: avatarPng });
+  const avatarFiles = () => [...fake.files.keys()].filter(k => k.startsWith(uid + '/avatar/'));
+  check('アイコンを変えると、画像をサーバーの自分のフォルダに置き、プロフィールにその場所を書く', await waitFor(() => avatarFiles().length === 1 && (fake.profiles.get(uid) || {}).avatar_path === avatarFiles()[0] && fake.files.get(avatarFiles()[0]).type === 'image/jpeg'), JSON.stringify({ files: avatarFiles(), prof: fake.profiles.get(uid) }));
+  const firstAvatar = avatarFiles()[0];
+  await page.waitForTimeout(50);
+  await page.setInputFiles('#profile-avatar-input', { name: 'me2.png', mimeType: 'image/png', buffer: avatarPng });
+  check('もう一度変えると、前の画像は消して新しい画像にする', await waitFor(() => avatarFiles().length === 1 && avatarFiles()[0] !== firstAvatar && (fake.profiles.get(uid) || {}).avatar_path === avatarFiles()[0]), JSON.stringify(avatarFiles()));
+  await page.evaluate(() => { const g = loadGacha(); g.collection = { cat: 1 }; saveGacha(g); showScreen('gacha'); });
+  await page.waitForTimeout(200);
+  await page.click('#gacha-grid [data-gacha-id="cat"]'); await page.click('#confirm-ok');
+  check('図鑑でキャラを選ぶと、お気に入りキャラとしてサーバーのプロフィールにも送る', await waitFor(() => (fake.profiles.get(uid) || {}).fav_char === 'cat'));
+  check('図鑑では、アイコンに付けているキャラに印が付く', await page.$eval('#gacha-grid [data-gacha-id="cat"]', el => el.classList.contains('is-fav')));
+  await page.evaluate(() => showScreen('profile')); await page.waitForTimeout(150);
+  check('自分のプロフィールのアイコンの右下にキャラが出る', (await page.textContent('.profile-avatar .avatar-fav')) === '🐱');
 
   // ========== 記録をサーバーにも保存 ==========
   state.section = '記録の保存';
@@ -637,7 +661,15 @@ function startFakeSupabase() {
   await other.page.click('#onboarding-grade-chips .chip[data-id="high1"]');
   await other.page.check('#onboarding-terms'); await other.page.click('#onboarding-submit');
   const op = other.page;
-  check('ほかの人にもみんなの投稿が届く', await waitFor(() => op.evaluate(() => VIDEOS.filter(v => v.cloud).length === 13))); // ふつうの投稿6（映像を読めない動画・学年いろいろを含む）＋まとめて投稿5＋軽くする途中で止まったときの2
+  check('ほかの人にもみんなの投稿が届く', await waitFor(() => op.evaluate(() => VIDEOS.filter(v => v.cloud).length === 13)));
+  const otherSees = async () => op.evaluate(u => {
+    const box = [...document.querySelectorAll('#feed .short-slide')].map(s => VIDEOS.find(v => v.id === s.dataset.id) && VIDEOS.find(v => v.id === s.dataset.id).userId === u ? s.querySelector('.avatar-box') : null).find(Boolean);
+    if (!box) return null;
+    const img = box.querySelector('.avatar img');
+    return { src: img ? img.getAttribute('src') : '', fav: (box.querySelector('.avatar-fav') || {}).textContent || '' };
+  }, uid);
+  check('ほかの人のフィードでも、投稿した人のアイコン画像と右下のキャラが見える', await waitFor(async () => { const r = await otherSees(); return !!r && r.src.endsWith(fake.profiles.get(uid).avatar_path) && r.fav === '🐱'; }), JSON.stringify(await otherSees()));
+  check('ほかの人のアイコンは、まとめて読む（動画1本ごとに読まない）', (fake.publicProfileCalls || 0) <= 3, String(fake.publicProfileCalls)); // ふつうの投稿6（映像を読めない動画・学年いろいろを含む）＋まとめて投稿5＋軽くする途中で止まったときの2
   check('投稿は何回かに分けて、全部読む（上限で古い投稿が消えない）', await op.evaluate(n => VIDEOS.filter(v => v.cloud).length === n, fake.posts.length) && fake.postReads >= 4, `読んだ回数 ${fake.postReads}`);
   // 一覧の表紙は、開いている画面で映ったものだけ読み込む（開いていない検索画面の分は読まない）
   const thumbState = () => op.evaluate(() => {

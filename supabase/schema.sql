@@ -385,6 +385,32 @@ grant execute on function public.my_followers() to authenticated;
 -- ---- 友達（お互いにフォローしている人）と、その人の勉強時間 ----
 -- share_study：友達に自分の勉強時間を見せるか（設定でオフにできる。オフの人の時間は null で返す）
 alter table public.profiles add column if not exists share_study boolean not null default true;
+
+-- ---- みんなに見えるアイコン（2026年12月に追加） ----
+-- avatar_path：アイコン画像の場所（投稿と同じ置き場の「自分のID/avatar/数字.jpg」だけ。ほかの人のファイルは指せない）
+-- fav_char：アイコンの右下に付けるお気に入りキャラの名前（英小文字と数字）
+alter table public.profiles add column if not exists avatar_path text;
+alter table public.profiles add column if not exists fav_char text;
+do $$ begin
+  if not exists (select from pg_constraint where conname = 'profiles_avatar_path_check') then
+    alter table public.profiles add constraint profiles_avatar_path_check
+      check (avatar_path is null or avatar_path ~ ('^' || id::text || '/avatar/[0-9]{1,16}\.jpg$'));
+  end if;
+  if not exists (select from pg_constraint where conname = 'profiles_fav_char_check') then
+    alter table public.profiles add constraint profiles_fav_char_check
+      check (fav_char is null or fav_char ~ '^[a-z0-9]{1,20}$');
+  end if;
+end $$;
+
+-- ほかの人のアイコン（名前・画像の場所・お気に入りキャラだけ。学年などは見えない）。一度に100人まで
+create or replace function public.public_profiles(p_ids uuid[])
+returns table (id uuid, name text, avatar_path text, fav_char text)
+language sql stable security definer set search_path = '' as $$
+  select p.id, p.name, p.avatar_path, p.fav_char from public.profiles p
+  where auth.uid() is not null and p.id = any (p_ids[1:100]);
+$$;
+revoke all on function public.public_profiles(uuid[]) from public, anon;
+grant execute on function public.public_profiles(uuid[]) to authenticated;
 -- p_today：アプリの端末の「今日」の日付（勉強の記録も端末の日付で入っている）。大きくずれた日付は受け付けない
 -- 返すのは名前と、今日・直近7日（今日を含む）の合計秒数と、最後に勉強した日だけ（教科や1回ごとの記録は返さない）
 create or replace function public.friend_study_stats(p_today date)

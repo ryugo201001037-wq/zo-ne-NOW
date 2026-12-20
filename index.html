@@ -192,6 +192,9 @@
   .milestone-row-cond{ font-family:var(--font-ui); font-size:12px; color:rgba(255,255,255,.65); margin-top:2px; }
   .gacha-item-cond{ font-family:var(--font-ui); font-size:10px; line-height:1.35; color:rgba(255,255,255,.6); margin-top:3px; }
   .milestone-item.is-unowned .gacha-item-emoji{ opacity:.5; }
+  .gacha-item:not(.is-unowned){ cursor:pointer; }
+  .gacha-item.is-fav{ outline:2px solid var(--mint); outline-offset:2px; }
+  .gacha-item.is-fav::after{ content:'アイコン'; position:absolute; left:6px; top:6px; font-family:var(--font-ui); font-size:9px; font-weight:800; padding:2px 6px; border-radius:99px; background:var(--mint); color:#10131A; }
   #intro-overlay{
     position:absolute; inset:0; z-index:31; display:none;
     align-items:center; justify-content:center; padding:0 28px;
@@ -224,6 +227,17 @@
     display:flex; flex-direction:column; align-items:center; gap:16px;
   }
   .avatar-wrap{ position:relative; margin-bottom:2px; }
+  /* アイコン（丸）と、右下のお気に入りキャラ。丸の外にはみ出して見せるので、丸の外側に置く */
+  .avatar-box{ position:relative; display:inline-flex; flex-shrink:0; }
+  .avatar-fav{
+    position:absolute; right:-4px; bottom:-3px; width:46%; height:46%; min-width:16px; min-height:16px;
+    border-radius:50%; background:#1C2030; border:1.5px solid rgba(255,255,255,.85);
+    display:flex; align-items:center; justify-content:center; line-height:1; pointer-events:none;
+  }
+  .avatar-fav span{ font-size:calc(var(--fav-size, 44px) * .28); }
+  .profile-avatar .avatar-fav{ right:-4px; bottom:-2px; width:34px; height:34px; }
+  .profile-avatar.has-fav .profile-avatar-edit{ right:auto; left:-6px; }
+  .profile-avatar .avatar-fav span{ font-size:20px; }
   .avatar img{ width:100%; height:100%; object-fit:cover; }
   .avatar{
     width:44px; height:44px; border-radius:50%; overflow:hidden;
@@ -1478,7 +1492,7 @@
       <p class="gacha-spins" id="gacha-spins"></p>
       <button class="study-btn primary full" id="gacha-spin">ガチャを回す</button>
       <button class="study-btn primary full" id="gacha-ok" hidden>OK</button>
-      <p class="settings-text gacha-rule">タイマーで5分勉強するごとに1回分もらえます（1日3回分まで）。もらった回数は、次の日になっても消えません。</p>
+      <p class="settings-text gacha-rule">タイマーで5分勉強するごとに1回分もらえます（1日3回分まで）。もらった回数は、次の日になっても消えません。<br>持っているキャラを押すと、アイコンの右下につけられます。</p>
 
       <div class="study-card gacha-book">
         <div class="record-section-title">図鑑</div>
@@ -1593,7 +1607,7 @@
         <h1 class="post-form-title" id="user-title"></h1>
       </div>
       <div class="user-head">
-        <div class="avatar" id="user-avatar"></div>
+        <div id="user-avatar"></div>
         <button class="people-action" id="user-follow"></button>
         <button class="people-action" id="user-block">ブロック</button>
       </div>
@@ -2387,6 +2401,97 @@ function loadProfile(){
 // アイコン画像は自分でリサイズしたdata URLだけを受け付ける
 function isSafeAvatar(src){ return typeof src === 'string' && src.startsWith('data:image/'); }
 
+// ---- みんなに見えるアイコン（画像とお気に入りキャラ） ----
+// 画像はサーバー（投稿と同じ置き場の「自分のID/avatar/」）に置き、プロフィールに場所（avatar_path）を書く。
+// ほかの人の分は public_profiles でまとめて読み、この端末に控えておく（10分たったら読み直す）
+const PEOPLE_KEY = 'zonenow_people';
+const PEOPLE_REFRESH_MS = 10 * 60 * 1000;
+const AVATAR_PATH_RE = /^[0-9a-f-]{36}\/avatar\/[0-9]+\.jpg$/;
+let peopleCache = null;
+let myAccountIdKnown = null; // 自分のアカウントID（分かったら入れる。自分の分は端末の画像を使う）
+function loadPeople(){
+  if(!peopleCache){ const p = loadJSON(PEOPLE_KEY, {}); peopleCache = p && typeof p === 'object' ? p : {}; }
+  return peopleCache;
+}
+// お気に入りキャラ（ガチャ・記念キャラのどちらか）の絵文字。知らない名前なら出さない
+function favCharEmoji(id){
+  if(!id) return '';
+  const c = (typeof GACHA_CHARACTERS !== 'undefined' ? GACHA_CHARACTERS : []).find(x=> x.id === id)
+    || (typeof MILESTONE_CHARACTERS !== 'undefined' ? MILESTONE_CHARACTERS : []).find(x=> x.id === id);
+  return c ? c.emoji : '';
+}
+function avatarInfoOf(userId, isMe){
+  const me = loadProfile();
+  if(isMe || (userId && userId === myAccountIdKnown)){
+    return { src: me && isSafeAvatar(me.avatar) ? me.avatar : '', fav: me ? favCharEmoji(me.favChar) : '' };
+  }
+  const p = userId ? loadPeople()[userId] : null;
+  return { src: p && p.a && AVATAR_PATH_RE.test(p.a) ? postFileUrl(p.a) : '', fav: p ? favCharEmoji(p.f) : '' };
+}
+// アイコンのHTML（丸＋右下のキャラ）。userId が分かれば、あとからサーバーの画像に差し替える
+function avatarHtml({ userId = '', name = '', isMe = false, size = 44 } = {}){
+  const info = avatarInfoOf(userId, isMe);
+  if(userId && !isMe && ACCOUNT_ID_RE.test(userId)) requestPeople([userId]);
+  return `<span class="avatar-box" ${userId ? `data-avatar-user="${escapeHtml(userId)}"` : ''} ${isMe ? 'data-avatar-me="1"' : ''} data-avatar-name="${escapeHtml(name)}" style="--fav-size:${size}px">`
+    + `<div class="avatar">${info.src ? `<img src="${escapeHtml(info.src)}" alt="" loading="lazy" />` : escapeHtml((name || '？').charAt(0))}</div>`
+    + (info.fav ? `<span class="avatar-fav"><span>${info.fav}</span></span>` : '')
+    + `</span>`;
+}
+// 画面にあるアイコンを、新しく分かった画像・キャラに差し替える
+function refreshAvatars(){
+  document.querySelectorAll('.avatar-box').forEach(box=>{
+    const info = avatarInfoOf(box.dataset.avatarUser || '', box.dataset.avatarMe === '1');
+    const circle = box.querySelector('.avatar');
+    const img = circle.querySelector('img');
+    if(info.src){
+      if(!img || img.getAttribute('src') !== info.src) circle.innerHTML = `<img src="${escapeHtml(info.src)}" alt="" loading="lazy" />`;
+    } else if(img){
+      circle.textContent = (box.dataset.avatarName || '？').charAt(0);
+    }
+    let fav = box.querySelector('.avatar-fav');
+    if(info.fav){
+      if(!fav){ fav = document.createElement('span'); fav.className = 'avatar-fav'; box.appendChild(fav); }
+      fav.innerHTML = `<span>${info.fav}</span>`;
+    } else if(fav) fav.remove();
+  });
+}
+// ほかの人のアイコンを、まとめて読む（たくさん呼ばれても、少し待ってから1回にまとめる）
+const peopleWanted = new Set();
+let peopleTimer = null;
+function requestPeople(ids){
+  if(!cloudEnabled()) return;
+  const cache = loadPeople();
+  ids.forEach(id=>{
+    if(!ACCOUNT_ID_RE.test(id || '')) return;
+    const p = cache[id];
+    if(!p || Date.now() - (p.t || 0) > PEOPLE_REFRESH_MS) peopleWanted.add(id);
+  });
+  if(!peopleWanted.size || peopleTimer) return;
+  peopleTimer = setTimeout(loadWantedPeople, 250);
+}
+async function loadWantedPeople(){
+  peopleTimer = null;
+  const ids = [...peopleWanted].slice(0, 100);
+  ids.forEach(id=> peopleWanted.delete(id));
+  if(!ids.length) return;
+  try{
+    const client = await getCloud();
+    if(!client || !(await cloudUserId())) return;
+    const { data, error } = await client.rpc('public_profiles', { p_ids: ids });
+    if(error || !Array.isArray(data)) return; // 関数がまだない（SQLを実行する前）など：名前の頭文字のまま
+    const cache = loadPeople();
+    const now = Date.now();
+    ids.forEach(id=>{ cache[id] = { a:null, f:null, t:now }; });
+    data.forEach(r=>{ if(r && ACCOUNT_ID_RE.test(r.id)) cache[r.id] = { a: r.avatar_path || null, f: r.fav_char || null, t:now }; });
+    // 端末に控えるのは500人まで（古いものから捨てる）
+    const keys = Object.keys(cache);
+    if(keys.length > 500) keys.sort((x, y)=> (cache[x].t || 0) - (cache[y].t || 0)).slice(0, keys.length - 500).forEach(k=> delete cache[k]);
+    saveJSON(PEOPLE_KEY, cache);
+    refreshAvatars();
+  }catch(e){}
+  if(peopleWanted.size) peopleTimer = setTimeout(loadWantedPeople, 250);
+}
+
 // ---- 通知 ----
 // ・この端末の中で起きたできごと（連続記録など）：端末に保存（下の NOTIFY_KEY）
 // ・ほかの人からのいいね・コメント・フォロー：サーバー（notifications）がDBのトリガーで作る。読むのは loadCloudNotifications
@@ -2550,11 +2655,17 @@ async function runSyncOp(client, userId, op){
   if(op.type === 'profile'){
     const p = loadProfile();
     if(!p) return;
-    const row = { id: userId, name: p.name, grade: p.grade, grade_other: (p.gradeOther || '').slice(0, 20), share_study: p.shareStudy !== false };
+    const row = { id: userId, name: p.name, grade: p.grade, grade_other: (p.gradeOther || '').slice(0, 20), share_study: p.shareStudy !== false,
+      avatar_path: AVATAR_PATH_RE.test(p.avatarPath || '') && p.avatarPath.startsWith(userId + '/') ? p.avatarPath : null,
+      fav_char: /^[a-z0-9]{1,20}$/.test(p.favChar || '') ? p.favChar : null };
     res = await client.from('profiles').upsert(row);
-    if(res.error && res.error.code === 'PGRST204'){ // まだ share_study の列がない（SQLを実行する前）：それ以外を送る
-      const { share_study, ...rest } = row;
-      res = await client.from('profiles').upsert(rest);
+    if(res.error && res.error.code === 'PGRST204'){ // まだアイコンの列がない（SQLを実行する前）：それ以外を送る
+      const { avatar_path, fav_char, ...noAvatar } = row;
+      res = await client.from('profiles').upsert(noAvatar);
+      if(res.error && res.error.code === 'PGRST204'){ // share_study の列もない
+        const { share_study, ...rest } = noAvatar;
+        res = await client.from('profiles').upsert(rest);
+      }
     }
   } else if(op.type === 'log_upsert'){
     const rows = loadStudyLog().filter(e=> !op.ids || op.ids.includes(e.id)).map(e=> studyLogRow(e, userId));
@@ -2700,6 +2811,8 @@ updateOfflineBanner();
 async function deleteCloudAccount(){
   const client = await getCloud();
   if(!client || !(await cloudUserId())) return;
+  const p = loadProfile();
+  if(p && AVATAR_PATH_RE.test(p.avatarPath || '')){ try{ await client.storage.from(POST_BUCKET).remove([p.avatarPath]); }catch(e){} }
   const { error } = await client.rpc('delete_my_account');
   if(error) throw error;
   // 端末のログイン情報（zonenow_auth）は、このあと「すべて削除」で消える
@@ -3123,7 +3236,7 @@ function createSlide(v){
 
     <div class="action-rail">
       <div class="avatar-wrap">
-        <div class="avatar">${isOwn && profile && isSafeAvatar(profile.avatar) ? `<img src="${escapeHtml(profile.avatar)}" alt="" />` : escapeHtml(v.creator.charAt(0))}</div>
+        ${avatarHtml({ userId: v.userId || '', name: v.creator, isMe: !!isOwn, size: 44 })}
         ${isOwn ? '' : `<button class="follow-badge ${following ? 'active' : ''}" data-role="follow" data-follow-key="${escapeHtml(followKeyOf(v))}">${icon(following ? 'check' : 'plus')}</button>`}
       </div>
       <button class="action-item ${counts.liked ? 'active' : ''}" data-role="like" aria-label="いいね">
@@ -4043,6 +4156,7 @@ function canDeleteComment(c){
   return !!commentMyId && (c.userId === commentMyId || !!commentVideo.own);
 }
 function renderComments(){
+  if(commentMyId) myAccountIdKnown = commentMyId;
   const list = commentsOfCurrent();
   const me = loadProfile();
   const loading = commentVideo.cloud && cloudComments === null;
@@ -4051,7 +4165,7 @@ function renderComments(){
     const mine = commentVideo.cloud ? c.userId === commentMyId : true;
     return `
     <div class="comment-row">
-      <div class="avatar">${mine && me && isSafeAvatar(me.avatar) ? `<img src="${escapeHtml(me.avatar)}" alt="" />` : escapeHtml(c.author.charAt(0))}</div>
+      ${avatarHtml({ userId: commentVideo.cloud ? (c.userId || '') : '', name: c.author, isMe: mine && !!me, size: 34 })}
       <div class="comment-body">
         <div class="comment-meta">
           <b>${escapeHtml(c.author)}</b><span>${timeAgo(c.createdAt)}</span>
@@ -4627,7 +4741,7 @@ async function runUserSearch(q){
   userResultsEl.hidden = false;
   userResultsList.innerHTML = rows.length ? rows.map(u=>`
     <div class="user-row" role="button" tabindex="0" data-open-user="${escapeHtml(u.id)}" data-name="${escapeHtml(u.name)}">
-      <div class="avatar">${escapeHtml(u.name.charAt(0))}</div>
+      ${avatarHtml({ userId: u.id, name: u.name, isMe: u.id === myId, size: 40 })}
       <div class="user-row-name">${escapeHtml(u.name)}</div>
       ${u.id === myId ? '<span class="user-row-self">あなた</span>'
         : `<button class="user-follow-btn ${isFollowing(u.id) ? 'active' : ''}" data-follow-key="${escapeHtml(u.id)}" data-name="${escapeHtml(u.name)}">${isFollowing(u.id) ? 'フォロー中' : 'フォローする'}</button>`}
@@ -4666,7 +4780,7 @@ async function openUserProfile(user){
   if(from !== 'user') userScreenBack = from;
   userScreenTarget = user;
   document.getElementById('user-title').textContent = user.name;
-  document.getElementById('user-avatar').textContent = user.name.charAt(0);
+  document.getElementById('user-avatar').innerHTML = avatarHtml({ userId: user.id, name: user.name, size: 64 });
   const followBtn = document.getElementById('user-follow');
   followBtn.dataset.followKey = user.id;
   followBtn.classList.toggle('active', isFollowing(user.id));
@@ -5120,7 +5234,7 @@ function renderMilestoneBook(){
     const has = !!g.badges[m.id];
     const rest = has ? '' : milestoneRest(m, st);
     return `
-    <div class="gacha-item milestone-item ${has ? 'tier-epic' : 'is-unowned'}" data-milestone-id="${m.id}">
+    <div class="gacha-item milestone-item ${has ? 'tier-epic' : 'is-unowned'} ${has && (loadProfile() || {}).favChar === m.id ? 'is-fav' : ''}" data-milestone-id="${m.id}">
       <div class="gacha-item-emoji">${has ? m.emoji : '？'}</div>
       <div class="gacha-item-name">${has ? escapeHtml(m.name) : '？？？'}</div>
       <div class="gacha-item-cond">${escapeHtml(m.cond)}${rest ? `<br>${escapeHtml(rest)}` : ''}</div>
@@ -5207,7 +5321,7 @@ function renderGachaBook(){
   document.getElementById('gacha-grid').innerHTML = GACHA_CHARACTERS.map(c=>{
     const count = Number(g.collection[c.id]) || 0;
     return `
-    <div class="gacha-item ${gachaTier(c.rarity)} ${count ? '' : 'is-unowned'}" data-gacha-id="${c.id}">
+    <div class="gacha-item ${gachaTier(c.rarity)} ${count ? '' : 'is-unowned'} ${count && (loadProfile() || {}).favChar === c.id ? 'is-fav' : ''}" data-gacha-id="${c.id}">
       ${count > 1 ? `<span class="gacha-item-count">×${count}</span>` : ''}
       <div class="gacha-item-emoji">${count ? c.emoji : '？'}</div>
       <div class="gacha-item-stars">★${c.rarity}</div>
@@ -5231,6 +5345,29 @@ function renderGachaScreen(){
   renderMilestoneBook();
 }
 document.getElementById('gacha-ok').addEventListener('click', renderGachaScreen);
+async function chooseFavChar(id){
+  const c = GACHA_CHARACTERS.find(x=> x.id === id) || MILESTONE_CHARACTERS.find(x=> x.id === id);
+  const p = loadProfile();
+  if(!c || !p) return;
+  if(p.favChar === id){
+    if(!await confirmDialog(`${c.emoji}「${c.name}」を、アイコンからはずしますか？`, 'はずす')) return;
+    saveJSON(PROFILE_KEY, { ...loadProfile(), favChar:'' });
+    showToast('アイコンのキャラをはずしました');
+  } else {
+    if(!await confirmDialog(`${c.emoji}「${c.name}」を、アイコンの右下につけますか？（みんなにも見えます）`, 'つける')) return;
+    saveJSON(PROFILE_KEY, { ...loadProfile(), favChar:id });
+    usageEvent(`お気に入りキャラ：${c.name}`);
+    showToast(`${c.emoji}をアイコンにつけました`);
+  }
+  queueSync({ type:'profile' });
+  refreshAvatars();
+  renderGachaBook();
+  renderMilestoneBook();
+}
+['gacha-grid', 'milestone-grid'].forEach(gridId=> document.getElementById(gridId).addEventListener('click', e=>{
+  const item = e.target.closest('.gacha-item:not(.is-unowned)');
+  if(item) chooseFavChar(item.dataset.gachaId || item.dataset.milestoneId);
+}));
 document.getElementById('gacha-open').addEventListener('click', ()=> showScreen('gacha'));
 document.getElementById('gacha-back').addEventListener('click', ()=> showScreen('record'));
 document.getElementById('gacha-spin').addEventListener('click', async ()=>{
@@ -7504,6 +7641,14 @@ function renderProfileScreen(){
   if(!p) return;
 
   const avatarEl = document.getElementById('profile-avatar');
+  const favEmoji = favCharEmoji(p.favChar);
+  const favEl = document.querySelector('.profile-avatar .avatar-fav');
+  document.querySelector('.profile-avatar').classList.toggle('has-fav', !!favEmoji);
+  if(favEmoji){
+    const el = favEl || Object.assign(document.createElement('span'), { className:'avatar-fav' });
+    el.innerHTML = `<span>${favEmoji}</span>`;
+    if(!favEl) avatarEl.after(el);
+  } else if(favEl) favEl.remove();
   avatarEl.textContent = '';
   if(isSafeAvatar(p.avatar)){
     const img = document.createElement('img');
@@ -7765,7 +7910,7 @@ function renderPeopleScreen(){
       const back = isFollowing(f.id);
       return `
       <div class="people-row is-user" data-open-user="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}">
-        <div class="avatar">${escapeHtml(f.name.charAt(0))}</div>
+        ${avatarHtml({ userId: f.id, name: f.name, size: 42 })}
         <div class="people-name">${escapeHtml(f.name)}</div>
         <button class="people-action ${back ? '' : 'primary'}" data-follow-back="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}">${back ? 'フォロー中' : 'フォローする'}</button>
       </div>`;
@@ -7781,7 +7926,7 @@ function renderPeopleScreen(){
     const friends = loadJSON(FRIENDS_KEY, []);
     document.getElementById('people-list').innerHTML = friends.map(f=>`
       <div class="people-row is-user friend-row" data-open-user="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}">
-        <div class="avatar">${escapeHtml(f.name.charAt(0))}</div>
+        ${avatarHtml({ userId: f.id, name: f.name, size: 42 })}
         <div class="friend-info">
           <div class="people-name">${escapeHtml(f.name)}</div>
           <div class="friend-study ${f.today ? 'studied' : ''}">${escapeHtml(friendStudyText(f))}</div>
@@ -7798,7 +7943,7 @@ function renderPeopleScreen(){
     const key = followKeyOfEntry(e), name = followNameOfEntry(e);
     return `
     <div class="people-row ${typeof e === 'string' ? '' : 'is-user'}" ${typeof e === 'string' ? '' : `data-open-user="${escapeHtml(key)}"`} data-name="${escapeHtml(name)}">
-      <div class="avatar">${escapeHtml(name.charAt(0))}</div>
+      ${avatarHtml({ userId: typeof e === 'string' ? '' : key, name, size: 42 })}
       <div class="people-name">${escapeHtml(name)}</div>
       <button class="people-action" data-unfollow="${escapeHtml(key)}" data-name="${escapeHtml(name)}">フォロー解除</button>
     </div>`;
@@ -7873,18 +8018,49 @@ document.getElementById('profile-avatar-input').addEventListener('change', async
   e.target.value = '';
   if(!file) return;
   if(!file.type.startsWith('image/')){ showToast('画像ファイルを選んでください'); return; }
-  try{
-    const avatar = await resizeImageToDataUrl(file, AVATAR_SIZE);
-    if(!saveJSON(PROFILE_KEY, { ...loadProfile(), avatar })){
-      showToast('この端末では保存できませんでした');
-      return;
-    }
-    renderProfileScreen();
-    showToast('アイコンを変更しました');
-  }catch(err){
-    showToast('この画像は読み込めませんでした');
+  let avatar;
+  try{ avatar = await resizeImageToDataUrl(file, AVATAR_SIZE); }
+  catch(err){ showToast('この画像は読み込めませんでした'); return; }
+  if(!saveJSON(PROFILE_KEY, { ...loadProfile(), avatar, avatarPending:true })){
+    showToast('この端末では保存できませんでした');
+    return;
   }
+  renderProfileScreen();
+  refreshAvatars();
+  usageEvent('アイコンを変更');
+  const shared = await uploadMyAvatar();
+  showToast(shared || !cloudEnabled() ? 'アイコンを変更しました' : 'アイコンを変更しました（みんなに見えるのは、電波があるときに開いたあとです）');
 });
+// 自分のアイコン画像をサーバーに置いて、プロフィールに場所を書く（前の画像は消す）。できたら true
+let avatarUploading = null;
+function uploadMyAvatar(){
+  if(avatarUploading) return avatarUploading;
+  avatarUploading = (async ()=>{
+    const p = loadProfile();
+    if(!cloudEnabled() || !p || !p.avatarPending || !isSafeAvatar(p.avatar)) return false;
+    try{
+      const userId = await ensureAccount();
+      myAccountIdKnown = userId;
+      const blob = await (await fetch(p.avatar)).blob();
+      const path = `${userId}/avatar/${Date.now()}.jpg`;
+      await uploadPostFile(path, blob.type === 'image/jpeg' ? blob : new Blob([blob], { type:'image/jpeg' }), ()=>{});
+      const old = p.avatarPath;
+      const now = loadProfile();
+      if(now.avatar !== p.avatar) return false; // 送っている間に、また変えた（そちらを送る）
+      saveJSON(PROFILE_KEY, { ...now, avatarPath:path, avatarPending:false });
+      queueSync({ type:'profile' });
+      if(old && old !== path && AVATAR_PATH_RE.test(old)){
+        getCloud().then(client=> client.storage.from(POST_BUCKET).remove([old])).catch(()=>{});
+      }
+      return true;
+    }catch(e){
+      return false; // 電波がないなど：次に開いたときにもう一度送る
+    }finally{
+      avatarUploading = null;
+    }
+  })();
+  return avatarUploading;
+}
 
 // ---- 設定画面 ----
 document.getElementById('settings-version').textContent = `ゾーンNOW バージョン ${APP_VERSION}（${APP_KIND_LABEL}）`;
@@ -8219,7 +8395,7 @@ document.addEventListener('visibilitychange', ()=>{
 });
 window.addEventListener('pagehide', ()=>{ if(usageSession) flushUsage('終了'); });
 
-if(cloudEnabled() && loadProfile()) startCloud();
+if(cloudEnabled() && loadProfile()){ startCloud(); setTimeout(uploadMyAvatar, 3000); }
 feedStreakReady = true;
 renderFeedStreak();
 // 日付が変わったら「今日」の数字を新しくする（アプリに戻ってきたとき）

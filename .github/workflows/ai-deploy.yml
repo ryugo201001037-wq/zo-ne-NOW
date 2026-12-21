@@ -96,6 +96,7 @@ jobs:
       - name: 動いているか確かめる
         env:
           URL: ${{ steps.deploy.outputs.url }}
+          SAKURA_API_KEY: ${{ secrets.SAKURA_API_KEY }}
         run: |
           if [ -z "$URL" ]; then
             echo "::warning::公開したURLが分かりませんでした。Cloudflare の画面で zonenow-ai のURLを確かめてください（workers.dev のサブドメインを最初に作る必要があるかもしれません）"
@@ -114,6 +115,18 @@ jobs:
           png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
           image_code=$(ask "{\"messages\":[{\"role\":\"user\",\"content\":\"この画像に何が写っている？\"}],\"gradeLabel\":\"中学1年\",\"studySummary\":\"\",\"image\":{\"mediaType\":\"image/png\",\"data\":\"$png\"}}")
           echo "写真付きの質問：HTTP $image_code"; head -c 600 answer.txt; echo
+          # 写真だけ断られたときは、原因を調べるために、さくらで今使えるモデルの名前と、さくら自身のエラーを出す（APIキーは出さない）
+          if [ "$image_code" != "200" ]; then
+            echo "---- さくらで今使えるモデル ----"
+            curl -s -m 30 https://api.ai.sakura.ad.jp/v1/models -H "Authorization: Bearer $SAKURA_API_KEY" \
+              | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);(j.data||[]).forEach(m=>console.log(m.id))}catch(e){console.log(s.slice(0,300))}})'
+            VISION=$(sed -n 's/^SAKURA_VISION_MODEL = "\(.*\)"/\1/p' wrangler.toml | cut -d, -f1)
+            echo "---- 写真用のモデル（$VISION）に、さくらへ直接聞いた結果 ----"
+            curl -s -m 60 -o sakura.txt -w 'HTTP %{http_code}\n' https://api.ai.sakura.ad.jp/v1/chat/completions \
+              -H "Authorization: Bearer $SAKURA_API_KEY" -H 'Content-Type: application/json' \
+              -d "{\"model\":\"$VISION\",\"max_tokens\":50,\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"何が写っている？\"},{\"type\":\"image_url\",\"image_url\":{\"url\":\"data:image/png;base64,$png\"}}]}]}"
+            head -c 600 sakura.txt; echo
+          fi
           {
             echo "## AIサーバーを公開しました"
             echo ""

@@ -14,6 +14,7 @@ icons/         ホーム画面アイコン
 tests/         ブラウザで全機能を動かして確かめる自動テスト（Playwright）
 server/        AIサーバー（Cloudflare Workers）。APIキーを預かり、AIコーチの質問をClaudeに中継する
 supabase/      データベースの設計（schema.sql）。Supabase の SQL Editor で実行する
+analysis/      利用データの分析。summary.sql を Supabase の SQL Editor で実行すると、名前なしの集計が出る（data/ は受け取ったデータ置き場。git管理外）
 vendor/        Supabase のライブラリ（npm run vendor で更新）。サーバー設定があるときだけ読み込む
 ios/           iPhoneアプリ（Capacitor）のXcodeプロジェクト
 scripts/       www/ へのコピー、iPhoneアプリのアイコン・起動画面の作成

@@ -5,3 +5,6 @@ tests/output/
 www/
 *.jks
 *.keystore
+
+# 分析用に受け取ったデータ（利用者の情報。公開リポジトリなので絶対に入れない）
+analysis/data/

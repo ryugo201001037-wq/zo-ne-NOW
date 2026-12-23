@@ -498,6 +498,37 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
       return usageSession.events.find(e => e.includes('動画の出だし'));
     });
     check('動画の出だしの速さを、10本ごとにまとめて利用ログに残す', !!msg && msg.includes('10本') && msg.includes('ふつう0.6秒') && msg.includes('1秒以上2本') && msg.includes('始まる前にスワイプ1本') && msg.includes('途中で止まった2回'), msg);
+    // 途中で止まったままの動画は、読み込み中を出してから、同じ場所から読み直す（2回まで）
+    const stall = await v.page.evaluate(() => {
+      const slide = document.createElement('div'); slide.className = 'is-active';
+      const sets = [], hooks = {};
+      const fake = { paused: false, ended: false, currentTime: 7, buffered: { length: 0 }, dataset: { src: 'https://x/a.mp4' }, play: async () => {}, addEventListener: (n, f) => { hooks[n] = f; }, set src(u) { sets.push(u); }, removeEventListener() {}, pause() {}, playbackRate: 1 };
+      slide.querySelector = sel => (sel === 'video' ? fake : null);
+      const keep = currentSlide; const rate = window.applyPlaybackRate; window.applyPlaybackRate = () => {};
+      currentSlide = slide;
+      const later = ms => { stallState.movedAt -= ms; stallState.dataAt -= ms; checkVideoStall(); };
+      checkVideoStall(); checkVideoStall();
+      later(2000); const shown = slide.classList.contains('is-loading') && sets.length === 0;
+      later(9000); fake.currentTime = 0; hooks.loadedmetadata(); const back = sets.length === 1 && sets[0] === fake.dataset.src && fake.currentTime === 7;
+      later(9000); later(9000); later(9000); const max = sets.length === 2;
+      slide.classList.add('is-paused'); later(20000); const quiet = sets.length === 2;
+      currentSlide = keep; window.applyPlaybackRate = rate;
+      return { shown, back, max, quiet };
+    });
+    check('動画が止まったら読み込み中を出し、長く止まれば同じ場所から読み直す（2回まで）', stall.shown && stall.back && stall.max && stall.quiet, JSON.stringify(stall));
+    const bps = await v.page.evaluate(() => ({ short: compressVideoBps(30), max: (compressVideoBps(180) + COMPRESS_AUDIO_BPS) * 180 / 8 / 1048576, unknown: compressVideoBps(Infinity) }));
+    check('投稿の画質：映像1.8Mbps。3分の動画でも上限の50MBに収まる', bps.short === 1800000 && bps.max < 46 && bps.unknown === 1800000, JSON.stringify(bps));
+    // AIの答えに混ざった数式の記号やMarkdownを、ふつうの文字に直す
+    const ai = await v.page.evaluate(cases => cases.map(([i, o]) => [i, o, plainAiText(i)]).filter(([, o, r]) => r !== o || plainAiText(r) !== r), [
+      ['\\(x = \\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}\\)', 'x = (-b ± √(b²-4ac))/(2a)'], ['$2x + 3 = 11$ を解く', '2x + 3 = 11 を解く'],
+      ['\\frac{1}{2} \\times 10 \\div 5', '1/2 × 10 ÷ 5'], ['\\sqrt{2x} と 2\\sqrt{3}', '√(2x) と 2√3'], ['\\frac{1}{2\\sqrt{3}}', '1/(2√3)'],
+      ['x^{2} + a_{n+1}', 'x² + aₙ₊₁'], ['90^\\circ', '90°'], ['\\text{面積} = 6 \\text{cm}^2', '面積 = 6 cm²'],
+      ['### 解き方\n- **両辺**から3を引く', '解き方\n・両辺から3を引く'], ['|x|1|\n|---|---|\n|y|3|', 'x　1\ny　3'],
+      ['x² と 3/4、(^_^) 3*4 5-2 $5', 'x² と 3/4、(^_^) 3*4 5-2 $5'], ['-5 を足す', '-5 を足す'],
+    ]);
+    check('AIの答えの \\frac や $ や ** を、ふつうの文字に直す（ふつうの文は変えない）', ai.length === 0, JSON.stringify(ai));
+    const writing = await v.page.evaluate(() => { const w = '答えは \\frac{1}{2} です。**大事**'; return [...w].map((_, n) => plainAiText(w.slice(0, n + 1), true)).filter(x => /[\\{}*]/.test(x)); });
+    check('AIが書いている途中も、書きかけの記号を見せない', writing.length === 0, JSON.stringify(writing));
     // スワイプが止まりきるまでに「画面に入った」が何度か届いても、動画は1回だけ最初から始める
     const starts = await v.page.evaluate(async () => {
       const counts = {};

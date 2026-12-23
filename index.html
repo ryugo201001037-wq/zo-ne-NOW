@@ -3303,6 +3303,11 @@ function attachSlideEvents(slide, v){
     video.addEventListener('loadedmetadata', ()=>{ if(noPicture()) showNoPicture(); });
     video.addEventListener('error', ()=>{
       if(!video.getAttribute('src')) return; // 離れた動画の読み込みを手放したとき
+      if(video.getAttribute('src').startsWith('blob:') && isCloudVideoUrl(video.dataset.src)){ // 手元に用意した分がだめなら、サーバーから読む
+        video.src = video.dataset.src;
+        if(slide.classList.contains('is-active')) video.play().catch(()=>{});
+        return;
+      }
       slide.classList.remove('is-loading');
       slide.classList.add('is-error');
       statusText.textContent = navigator.onLine ? '動画を読み込めませんでした' : 'オフラインのため、動画を読み込めません';
@@ -3615,28 +3620,86 @@ function appendFeedBatch(){
   updateFeedEmpty();
 }
 // ---- 動画の読み込み範囲 ----
-// 通信量（Supabaseの配信量）を抑えるため、動画をまるごと読むのは今見ている1本だけ。
-// 次の1本は最初の部分（長さ・最初の場面）だけ読んでおき、見始めたら続きを読む。
+// まるごと読むのは、今見ている1本と、その次の1本だけ（通信量＝Supabaseの配信量を抑えるため）。
+// 次の1本は、今の動画が十分読めてから手元に用意する。スワイプした瞬間に始まり、途中で止まらない。
 // 通り過ぎた動画・2本以上先の動画は読み込みを手放す（途中まで読んでいても、そこで止める）。
-// 2本先までは、配信の一時保存（CDN）に先頭だけ入れておき、スワイプしたらすぐ始まるようにする
-const FEED_LOAD_AHEAD = 1, FEED_WARM_AHEAD = 2;
+// 4本先までは、配信の一時保存（CDN）に先頭だけ入れておく
+const FEED_LOAD_AHEAD = 1, FEED_WARM_AHEAD = 4;
+const FEED_WHOLE_WAIT_MS = 700;                    // すぐ飛ばしているときは用意しない（むだに読まない）
+const FEED_WHOLE_MAX_BYTES = 25 * 1024 * 1024;     // 大きすぎる動画は、端末のメモリを使いすぎるので用意しない
+const feedWhole = new Map(); // 動画のURL → { ctrl, objectUrl }
+let feedWholeTimer = null;
+function isCloudVideoUrl(url){ return !!url && !!SUPABASE_URL && url.startsWith(SUPABASE_URL + '/storage/'); }
+function dropFeedWhole(url){
+  const entry = feedWhole.get(url);
+  if(!entry) return;
+  feedWhole.delete(url);
+  entry.ctrl.abort();
+  if(entry.objectUrl) URL.revokeObjectURL(entry.objectUrl);
+}
+// 今の動画が、止まらずに見られるくらい読めているか
+function hasEnoughAhead(video){
+  if(!video || video.ended || video.error || video.readyState >= 4) return true;
+  const b = video.buffered;
+  const end = b.length ? b.end(b.length - 1) : 0;
+  return end - video.currentTime > 10 || (video.duration > 0 && end >= video.duration - 0.5);
+}
+function scheduleFeedWhole(slide, next){
+  clearInterval(feedWholeTimer);
+  const video = next && next.querySelector('video');
+  const url = video && video.dataset.src;
+  if(!isCloudVideoUrl(url) || feedWhole.has(url)) return;
+  const since = Date.now();
+  feedWholeTimer = setInterval(()=>{
+    if(!next.isConnected || (currentSlide && currentSlide !== slide)){ clearInterval(feedWholeTimer); return; }
+    if(document.hidden || currentSlide !== slide || Date.now() - since < FEED_WHOLE_WAIT_MS) return;
+    if(!hasEnoughAhead(slide.querySelector('video'))) return;
+    clearInterval(feedWholeTimer);
+    loadFeedWhole(next, video, url);
+  }, 250);
+}
+async function loadFeedWhole(slide, video, url){
+  const entry = { ctrl:new AbortController(), objectUrl:null };
+  feedWhole.set(url, entry);
+  try{
+    const res = await fetch(url, { signal:entry.ctrl.signal });
+    if(!res.ok) throw new Error('http ' + res.status);
+    if(Number(res.headers.get('content-length')) > FEED_WHOLE_MAX_BYTES){ entry.ctrl.abort(); return; }
+    const blob = await res.blob();
+    if(feedWhole.get(url) !== entry) return; // もう通り過ぎた
+    entry.objectUrl = URL.createObjectURL(blob);
+    if(slide.isConnected && !slide.classList.contains('is-active')){
+      video.preload = 'auto';
+      video.src = entry.objectUrl;
+      video.dataset.loaded = '1';
+    }
+  }catch(e){
+    if(feedWhole.get(url) === entry) feedWhole.delete(url); // 用意できなくても、いつも通り読みながら再生する
+  }
+}
 function syncFeedMedia(current){
   const slides = [...feedEl.children];
   const i = slides.indexOf(current);
   if(i < 0) return;
+  const near = new Set();
   slides.forEach((slide, k)=>{
     const video = slide.querySelector('video');
     if(!video) return;
     if(k >= i && k <= i + FEED_LOAD_AHEAD){
-      video.preload = k === i ? 'auto' : 'metadata';
+      const entry = feedWhole.get(video.dataset.src);
+      if(k === i && entry && !entry.objectUrl) dropFeedWhole(video.dataset.src); // 用意が間に合わなかった：読みながら再生する
+      video.preload = k === i || (entry && entry.objectUrl) ? 'auto' : 'metadata';
       if(!video.getAttribute('src')) video.src = video.dataset.src;
       video.dataset.loaded = '1';
+      near.add(video.dataset.src);
     } else if(video.dataset.loaded){
       video.removeAttribute('src');
       video.load(); // 読み込み済みのデータを解放する
       delete video.dataset.loaded;
     }
   });
+  [...feedWhole.keys()].forEach(url=>{ if(!near.has(url)) dropFeedWhole(url); });
+  scheduleFeedWhole(current, slides[i + 1]);
   // 次に出る動画は、配信の一時保存に入れておく（スワイプしたときにすぐ始まるように）
   slides.slice(i + 1, i + 1 + FEED_WARM_AHEAD).forEach(slide=>{
     const video = slide.querySelector('video');
@@ -3767,6 +3830,38 @@ function watchVideoStart(slide, video){
     if(!started && performance.now() - t0 >= 1000) recordVideoStart(null);
   });
 }
+// ---- 途中で止まった動画を、自動で動かし直す ----
+// 1.5秒止まったら「読み込み中」を出し、8秒たっても再生も読み込みも進まなければ、同じ場所から読み直す（1本につき2回まで）
+const STALL_SHOW_MS = 1500;
+const STALL_RELOAD_MS = 'stallReloadMs' in zonenowConfig ? zonenowConfig.stallReloadMs : 8000;
+const STALL_RELOAD_MAX = 2;
+let stallState = { slide:null, time:-1, end:-1, movedAt:0, dataAt:0, tries:0 };
+function checkVideoStall(){
+  const slide = currentSlide, video = slide && slide.querySelector('video');
+  const now = Date.now();
+  if(!video || slide !== stallState.slide) stallState = { slide, time:-1, end:-1, movedAt:now, dataAt:now, tries:0 };
+  const busy = !video || document.hidden || !slide.classList.contains('is-active') || video.paused || video.ended
+    || ['is-paused', 'is-seeking', 'is-error'].some(c=> slide.classList.contains(c));
+  if(busy){ stallState.movedAt = stallState.dataAt = now; return; }
+  const b = video.buffered, end = b.length ? b.end(b.length - 1) : 0;
+  if(video.currentTime !== stallState.time){ stallState.time = video.currentTime; stallState.movedAt = stallState.dataAt = now; return; }
+  if(end !== stallState.end){ stallState.end = end; stallState.dataAt = now; }
+  if(now - stallState.movedAt >= STALL_SHOW_MS) slide.classList.add('is-loading');
+  if(now - stallState.dataAt < STALL_RELOAD_MS || stallState.tries >= STALL_RELOAD_MAX || !navigator.onLine) return;
+  stallState.tries++;
+  stallState.dataAt = now;
+  usageEvent('止まった動画を読み直した');
+  const at = video.currentTime;
+  video.addEventListener('loadedmetadata', ()=>{
+    if(!slide.classList.contains('is-active')) return;
+    if(at > 0) video.currentTime = at;
+    applyPlaybackRate(slide);
+  }, { once:true });
+  video.src = video.dataset.src || video.currentSrc;
+  video.play().catch(()=>{});
+}
+setInterval(checkVideoStall, 500);
+
 function endVideoStartWatch(slide){
   const end = videoStartWatch.get(slide);
   if(!end) return;
@@ -6313,12 +6408,17 @@ const CLOUD_PAGE_SIZE = Number(zonenowConfig.cloudPageSize) || 1000;
 const CLOUD_FEED_WEIGHT = 4;         // 本物の投稿は見本の動画の4倍出やすい
 const CLOUD_FEED_REFRESH_MS = 3 * 60 * 1000; // アプリに戻ってきたとき、これより前に読んでいたら読み直す
 const MAX_UPLOAD_MB = 50;            // 1ファイルの上限（Supabase 無料プランの上限に合わせる）
-// 1秒あたりこれ以下（約1.2Mbps）の動画は、軽くせずにそのまま送る（もう十分軽いので、録り直して画質を落とさない）
+// 1秒あたりこれ以下（約2.5Mbps）の動画は、軽くせずにそのまま送る（もう十分軽いので、録り直して画質を落とさない）
 // （テストでは0にして必ず軽くする）
-const KEEP_AS_IS_BYTES_PER_SEC = 'keepAsIsBytesPerSec' in zonenowConfig ? zonenowConfig.keepAsIsBytesPerSec : 150 * 1024;
-// 軽くした動画：長い辺1280px（720p）・映像0.85Mbps・音96kbps → 1分で約7MB（3分で約21MB）
-// （前は映像1.5Mbps・音128kbpsで1分約12.5MB。容量を半分ほどにするため下げた。勉強の動画は話し声が中心なので音も少し下げた）
-const COMPRESS_MAX_SIDE = 1280, COMPRESS_VIDEO_BPS = 850000, COMPRESS_AUDIO_BPS = 96000;
+const KEEP_AS_IS_BYTES_PER_SEC = 'keepAsIsBytesPerSec' in zonenowConfig ? zonenowConfig.keepAsIsBytesPerSec : 300 * 1024;
+// 軽くした動画：長い辺1280px（720p）・映像1.8Mbps・音96kbps → 1分で約14MB（3分で約43MB）
+// （2026年12月まで映像0.85Mbps。「画質が悪い」という声があり、板書や字幕の文字がつぶれないように上げた）
+// 長い動画でも上限（MAX_UPLOAD_MB）に収まるよう、必要なら長さに合わせて下げる
+const COMPRESS_MAX_SIDE = 1280, COMPRESS_VIDEO_BPS = 1800000, COMPRESS_AUDIO_BPS = 96000;
+function compressVideoBps(seconds){
+  const fit = seconds > 0 && isFinite(seconds) ? MAX_UPLOAD_MB * 0.9 * 1024 * 1024 * 8 / seconds - COMPRESS_AUDIO_BPS : COMPRESS_VIDEO_BPS;
+  return Math.round(Math.max(600000, Math.min(COMPRESS_VIDEO_BPS, fit)));
+}
 // 軽くしている動画が、この時間まったく進まなければ「止まった」とみなして、軽くするのをあきらめる
 const COMPRESS_STALL_MS = 'compressStallMs' in zonenowConfig ? zonenowConfig.compressStallMs : 15000;
 const UPLOAD_PHOTO_MAX_SIDE = 1440;
@@ -6530,9 +6630,10 @@ function compressVideo(prep, onProgress){
       canvas.width = Math.max(2, Math.round(video.videoWidth * scale / 2) * 2);
       canvas.height = Math.max(2, Math.round(video.videoHeight * scale / 2) * 2);
       const g = canvas.getContext('2d');
+      g.imageSmoothingQuality = 'high'; // 縮めるときに文字がギザギザにならないように
       const stream = new MediaStream([...canvas.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
       const type = recorderType();
-      const recorder = new MediaRecorder(stream, { mimeType:type, videoBitsPerSecond:COMPRESS_VIDEO_BPS, audioBitsPerSecond:COMPRESS_AUDIO_BPS });
+      const recorder = new MediaRecorder(stream, { mimeType:type, videoBitsPerSecond:compressVideoBps(video.duration), audioBitsPerSecond:COMPRESS_AUDIO_BPS });
       const chunks = [];
       let failure = null, done = false;
       // 止まっていないかの見張り：一時停止されたら再生し直し、音の部品が止められたら戻す。
@@ -7162,7 +7263,8 @@ function aiInstructions(){
     '・問題の解説は「ポイント（何を使う問題か）→ 解き方（手順を1つずつ）→ 答え」の順で書いてください。途中の計算や理由を省かず、でも長くなりすぎないように（目安400字まで）。',
     '・写真が送られてきたら、最初に「問題：」として問題文を書き写してから解説してください。文字が読み取れない・問題がどれかわからないときは、推測で解かずに、もう一度はっきり撮るか、どの問題かを聞いてください。',
     '・問題文だけでは条件が足りないときは、勝手に条件を決めずに確認してください。答えに自信がないときは、正直にそう書いてください。',
-    '・数式はLaTeXを使わず、x²、√2、3/4、×、÷ のようにふつうの文字で書いてください。',
+    '・数式は必ず x²、√2、3/4、×、÷、2x + 3 = 11 のようにふつうの文字で書いてください。LaTeXの記号（\\frac、\\sqrt、\\times、$、\\( など）は、生徒の画面では読めない文字になるので、絶対に使わないでください。',
+    '・日本語で答えてください。中国語や、日本で使わない漢字を混ぜないでください（英語の問題の英文や単語は、英語のままでかまいません）。',
     '・やる気や悩みの相談には、まず気持ちに寄りそってから、今すぐできる小さな行動を1つだけ提案してください。',
     '・Markdown記法（#、**、表）は使わず、ふつうの文章と「・」の箇条書きで書いてください。',
     '・本名・住所・学校名などの個人情報は聞かないでください。危険なこと・不適切なことには答えず、深刻な悩みには信頼できる大人や相談窓口に話すようすすめてください。',
@@ -7213,6 +7315,58 @@ function welcomeMessage(){
   const p = loadProfile();
   return { role:'coach', text:`こんにちは${p ? '、' + p.name + 'さん' : ''}！AIコーチだよ。\nわからない問題があったら、文字で打つか写真で送ってね。考え方から順番に解説するよ。\n今日の勉強プランや、1週間の振り返りもできるよ。` };
 }
+// AIの答えに、数式用の記号（LaTeX：\frac や $ など）やMarkdownの記号（** や #）が混ざったら、ふつうの文字に直す。
+// AIには使わないように頼んでいるが、守られないことがあるため。writing：まだ書いている途中（書きかけの記号は見せない）
+const TEX_SYMBOLS = { times:'×', div:'÷', cdot:'・', pm:'±', mp:'∓', leq:'≤', le:'≤', geq:'≥', ge:'≥', neq:'≠', ne:'≠', approx:'≒', fallingdotseq:'≒', equiv:'≡',
+  sim:'∽', propto:'∝', infty:'∞', pi:'π', theta:'θ', alpha:'α', beta:'β', gamma:'γ', delta:'δ', Delta:'Δ', omega:'ω', Omega:'Ω', lambda:'λ', mu:'μ', phi:'φ', sigma:'σ', Sigma:'Σ',
+  angle:'∠', triangle:'△', perp:'⊥', parallel:'∥', circ:'°', degree:'°', cdots:'…', ldots:'…', dots:'…', to:'→', rightarrow:'→', Rightarrow:'⇒', leftarrow:'←', Leftrightarrow:'⇔', iff:'⇔',
+  therefore:'∴', because:'∵', in:'∈', notin:'∉', subset:'⊂', cup:'∪', cap:'∩', emptyset:'∅', sum:'Σ', int:'∫', prime:'′', quad:'　', qquad:'　', left:'', right:'', displaystyle:'', limits:'', big:'', Big:'' };
+const TEX_SUP = { 0:'⁰', 1:'¹', 2:'²', 3:'³', 4:'⁴', 5:'⁵', 6:'⁶', 7:'⁷', 8:'⁸', 9:'⁹', '+':'⁺', '-':'⁻', '−':'⁻', '=':'⁼', '(':'⁽', ')':'⁾', n:'ⁿ', x:'ˣ', a:'ᵃ', b:'ᵇ', k:'ᵏ', m:'ᵐ', i:'ⁱ', t:'ᵗ', y:'ʸ' };
+const TEX_SUB = { 0:'₀', 1:'₁', 2:'₂', 3:'₃', 4:'₄', 5:'₅', 6:'₆', 7:'₇', 8:'₈', 9:'₉', '+':'₊', '-':'₋', '−':'₋', n:'ₙ', k:'ₖ', m:'ₘ', i:'ᵢ', x:'ₓ', a:'ₐ' };
+function plainAiText(raw, writing = false){
+  let t = String(raw || '');
+  if(writing){
+    // 書きかけの \frac{1 や、閉じていない { } は、書き終わるまで見せない
+    for(let at = t.indexOf('\\'); at >= 0; at = t.indexOf('\\', at + 1)){
+      const rest = t.slice(at).split('\n')[0];
+      if(at + rest.length < t.length) continue;
+      const open = (rest.match(/\{/g) || []).length, close = (rest.match(/\}/g) || []).length;
+      if(open > close || /\\[A-Za-z]*$/.test(rest) || /\\d?t?frac\{[^{}]*\}$/.test(rest)){ t = t.slice(0, at); break; }
+    }
+  }
+  // 分母とルートの中は、数字1つか文字1つでなければ必ずかっこを付ける（1/(2a) を 1/2a と書くと、意味が変わってしまう）
+  const strict = x=>{ const v = x.trim(); return /^(√?[\d.]+|√?.)$/u.test(v) ? v : `(${v})`; };
+  const wrap = x=>{ const v = x.trim(); return /^[^\s+\-−±×÷・=/]+$/.test(v) || /^[−-]?[\w.√πθ²³]+$/.test(v) ? v : `(${v})`; };
+  const script = (x, map, mark)=>{ const v = x.trim(); return [...v].every(c=> map[c]) ? [...v].map(c=> map[c]).join('') : `${mark}${v.length > 1 ? `(${v})` : v}`; };
+  const isTex = /\\[A-Za-z()[\]{}]|\$|[\^_]\{/.test(t);
+  if(isTex){
+    t = t.replace(/\\begin\{[^}]*\}(\{[^}]*\})?|\\end\{[^}]*\}/g, '\u0001').replace(/\\\\(\[[^\]]*\])?/g, '\n');
+    if(t.includes('\u0001')) t = t.replace(/\u0001[ \t]*\n?/g, '').replace(/[ \t]*&[ \t]*/g, ' ');
+    t = t.replace(/\\[()[\]]/g, '').replace(/\$\$/g, '').replace(/\$([^$\n]+)\$/g, '$1');
+    t = t.replace(/\\[,;:! ]/g, ' ').replace(/\\([%#&_{}$])/g, (m, c)=> c === '{' ? '\u0002' : c === '}' ? '\u0003' : c);
+    t = t.replace(/\^\s*\{?\s*\\(?:circ|degree)\s*\}?/g, '°');
+    t = t.replace(/\\([A-Za-z]+)/g, (m, name)=> Object.prototype.hasOwnProperty.call(TEX_SYMBOLS, name) ? TEX_SYMBOLS[name] : m);
+  }
+  // { } は内側から順に直す（分数の中のルートなど）
+  for(let i = 0; i < 12; i++){
+    const before = t;
+    t = t.replace(/\\(?:text|textbf|mathrm|mathbf|mathbb|mathit|boxed|operatorname|bm|vec|overline|underline|hat|bar)\s*\{([^{}]*)\}/g, '$1')
+      .replace(/\\sqrt\s*\[([^\]]*)\]\s*\{([^{}]*)\}/g, (m, n, x)=> `${n.trim() === '3' ? '∛' : `${n.trim()}乗根`}${strict(x)}`)
+      .replace(/\\sqrt\s*\{([^{}]*)\}/g, (m, x)=> `√${strict(x)}`)
+      .replace(/\^\s*\{([^{}]*)\}/g, (m, x)=> script(x, TEX_SUP, '^'))
+      .replace(/_\s*\{([^{}]*)\}/g, (m, x)=> script(x, TEX_SUB, '_'))
+      .replace(/\\[dtc]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, (m, a, b)=> `${wrap(a)}/${strict(b)}`)
+      .replace(/\\[dtc]?frac\s*(\d)\s*(\d)/g, '$1/$2');
+    if(t === before) break;
+  }
+  if(isTex) t = t.replace(/\\sqrt\s*(\w)/g, '√$1').replace(/\\([A-Za-z]+)/g, '$1').replace(/[{}]/g, '').replace(/\u0002/g, '{').replace(/\u0003/g, '}');
+  t = t.replace(/([A-Za-z0-9)）])\^([0-9nxabkm])(?![A-Za-z0-9])/g, (m, a, c)=> a + TEX_SUP[c]);
+  if(isTex) t = t.replace(/([A-Za-z])_([0-9nkmix])(?![a-z0-9])/g, (m, a, c)=> a + TEX_SUB[c]);
+  // Markdown
+  return t.replace(/^[ \t]*```.*\n?/gm, '').replace(/^[ \t]*\|?[ \t]*:?-{2,}:?[ \t]*(\|[ \t]*:?-{2,}:?[ \t]*)*\|?[ \t]*(\n|$)/gm, '').replace(/^[ \t]*\|(.*)\|[ \t]*$/gm, (m, x)=> x.split('|').map(c=> c.trim()).join('　'))
+    .replace(/^[ \t]{0,3}#{1,6}[ \t]+/gm, '').replace(/\*\*([^*\n]+)\*\*/g, '$1').replace(/`([^`\n]+)`/g, '$1').replace(/^([ \t]*)[*-][ \t]+(?=\S)/gm, '$1・')
+    .replace(writing ? /\*\*|\*$/g : /\*\*(?=\s|$)/gm, '').replace(/\n{3,}/g, '\n\n');
+}
 function aiMessageHtml(m, i){
   if(m.role === 'user'){
     const img = isSafeAvatar(m.image) ? `<img class="ai-bubble-img" src="${m.image}" alt="送った写真">` : '';
@@ -7232,7 +7386,7 @@ function aiMessageHtml(m, i){
   if(m.action){
     extra += `<button class="study-btn primary full ai-action" data-ai-action="${m.action.type}" data-subject="${m.action.subject || ''}">${escapeHtml(m.action.label)}</button>`;
   }
-  const body = m.pending && !m.text ? '考え中…（少し時間がかかることがあります）' : escapeHtml(m.text);
+  const body = m.pending && !m.text ? '考え中…（少し時間がかかることがあります）' : escapeHtml(plainAiText(m.text, m.pending));
   const note = m.note ? `<span class="ai-note">${escapeHtml(m.note)}</span>` : '';
   return `<div class="ai-msg coach"><div class="ai-avatar">AI</div><div class="ai-bubble ${m.pending && !m.text ? 'thinking' : ''}">${body}${note}${extra}</div></div>`;
 }
@@ -7302,7 +7456,7 @@ async function askAi(photo = null){
   try{
     const ask = aiBackend === 'server' ? askAiServer : askAiSample;
     const { text, truncated } = await ask(turns, photo, aiController.signal, text=>{ reply.text = text; renderAiMessages(); });
-    reply.text = text;
+    reply.text = plainAiText(text); // 会話の続きでAIに渡す分も、ふつうの文字にしておく
     reply.ai = true;
     if(truncated) reply.note = '（長くなったので途中までです。続きは「続きを教えて」と聞いてね）';
   }catch(e){

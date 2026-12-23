@@ -702,9 +702,33 @@ function startFakeSupabase() {
     WARMED_VIDEOS.clear();
     const slides = [...feedEl.children];
     syncFeedMedia(slides[0]);
-    return slides.slice(1, 3).map(sl => sl.querySelector('video')).filter(v => v && v.dataset.src.startsWith(SUPABASE_URL)).length;
+    return slides.slice(1, 1 + FEED_WARM_AHEAD).map(sl => sl.querySelector('video')).filter(v => v && v.dataset.src.startsWith(SUPABASE_URL)).length;
   });
-  check('フィードでは、次の2本までのみんなの動画を先読みする', await waitFor(() => fake.warmed.length === ahead), `${fake.warmed.length}本（${ahead}本のはず）`);
+  check('フィードでは、次の4本までのみんなの動画を先読みする', await waitFor(() => fake.warmed.length === ahead), `${fake.warmed.length}本（${ahead}本のはず）`);
+  // 次の1本は、今の動画が十分読めたら丸ごと手元に用意して、スワイプした瞬間に始める
+  const whole = await op.evaluate(async id => {
+    const wait = async f => { for (let i = 0; i < 60; i++) { if (f()) return true; await new Promise(r => setTimeout(r, 100)); } return false; };
+    openPostList([id, ...VIDEOS.filter(v => v.cloud && v.mediaType === 'video' && v.id !== id).slice(0, 3).map(v => v.id)], id, 'テスト', 'home');
+    await wait(() => currentSlide === feedEl.children[0]);
+    const srcOf = k => feedEl.children[k].querySelector('video').getAttribute('src') || '';
+    const ready = await wait(() => srcOf(1).startsWith('blob:'));
+    const only = !srcOf(2).startsWith('blob:') && feedWhole.size === 1;
+    feedEl.scrollTo({ top: feedEl.children[1].offsetTop });
+    await wait(() => currentSlide === feedEl.children[1]);
+    const playsLocal = srcOf(1).startsWith('blob:');
+    // 手元の分がだめになっても、サーバーから読み直す
+    const v = feedEl.children[1].querySelector('video'); v.src = 'blob:' + location.origin + '/none';
+    const fallback = await wait(() => v.getAttribute('src') === v.dataset.src);
+    feedEl.scrollTo({ top: feedEl.children[3].offsetTop });
+    await wait(() => currentSlide === feedEl.children[3]);
+    const released = !srcOf(1) && [...feedWhole.keys()].every(u => u !== v.dataset.src);
+    renderFeed(VIDEOS.find(x => x.id === id));
+    return { ready, only, playsLocal, fallback, released };
+  }, vpost.id);
+  check('次の1本だけ、丸ごと手元に用意する', whole.ready && whole.only, JSON.stringify(whole));
+  check('スワイプすると、手元に用意した分で再生する', whole.playsLocal, JSON.stringify(whole));
+  check('手元の分がだめなら、サーバーから読む', whole.fallback, JSON.stringify(whole));
+  check('通り過ぎたら、用意した分を手放す', whole.released, JSON.stringify(whole));
   check('本物の投稿は見本の動画より出やすい', await op.evaluate(() => feedWeight(VIDEOS.find(v => v.cloud), 'high1') > feedWeight(VIDEOS.find(v => !v.cloud && v.grade === 'high1'), 'high1')));
 
   state.section = 'いいね・保存・コメント';

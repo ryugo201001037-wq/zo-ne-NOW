@@ -2595,6 +2595,22 @@ const SUPABASE_ANON_KEY = 'supabaseAnonKey' in zonenowConfig ? zonenowConfig.sup
 const SYNC_QUEUE_KEY = 'zonenow_sync_queue';
 let cloudClientPromise = null;
 
+// 動画・写真を配るサーバー（Cloudflare R2。media/ のプログラム）。配信料がかからない。
+// 空なら、これまで通り Supabase から直接読む。元に戻したいときも空にするだけでよい（元のファイルは Supabase にある）
+const MEDIA_URL_DEFAULT = '';
+const MEDIA_URL = ('mediaUrl' in zonenowConfig ? zonenowConfig.mediaUrl : MEDIA_URL_DEFAULT).replace(/\/+$/, '');
+const STORAGE_PUBLIC_PATH = '/storage/v1/object/public/posts';
+let mediaFailures = 0; // 配るサーバーから読めなかった回数。3回続いたら、このあとは Supabase から直接読む
+function isMediaUrl(url){ return !!MEDIA_URL && !!url && url.startsWith(MEDIA_URL + '/'); }
+function storageUrlOf(url){ return isMediaUrl(url) ? SUPABASE_URL + STORAGE_PUBLIC_PATH + url.slice(MEDIA_URL.length) : url; }
+// 写真・アイコンが配るサーバーから読めなければ、Supabase から読み直す（動画は createSlide の中で同じことをする）
+document.addEventListener('error', e=>{
+  const img = e.target;
+  if(!img || img.tagName !== 'IMG' || !isMediaUrl(img.getAttribute('src'))) return;
+  mediaFailures++;
+  img.src = storageUrlOf(img.getAttribute('src'));
+}, true);
+
 function cloudEnabled(){ return !!(SUPABASE_URL && SUPABASE_ANON_KEY); }
 
 // Supabaseのライブラリ（vendor/supabase.js）は、使うときだけ読み込む
@@ -3308,6 +3324,13 @@ function attachSlideEvents(slide, v){
         if(slide.classList.contains('is-active')) video.play().catch(()=>{});
         return;
       }
+      if(isMediaUrl(video.dataset.src) && navigator.onLine){ // 配るサーバー（R2）がだめなら、Supabase から直接読む
+        mediaFailures++;
+        video.dataset.src = storageUrlOf(video.dataset.src);
+        video.src = video.dataset.src;
+        if(slide.classList.contains('is-active')) video.play().catch(()=>{});
+        return;
+      }
       slide.classList.remove('is-loading');
       slide.classList.add('is-error');
       statusText.textContent = navigator.onLine ? '動画を読み込めませんでした' : 'オフラインのため、動画を読み込めません';
@@ -3629,7 +3652,7 @@ const FEED_WHOLE_WAIT_MS = 700;                    // すぐ飛ばしている�
 const FEED_WHOLE_MAX_BYTES = 25 * 1024 * 1024;     // 大きすぎる動画は、端末のメモリを使いすぎるので用意しない
 const feedWhole = new Map(); // 動画のURL → { ctrl, objectUrl }
 let feedWholeTimer = null;
-function isCloudVideoUrl(url){ return !!url && !!SUPABASE_URL && url.startsWith(SUPABASE_URL + '/storage/'); }
+function isCloudVideoUrl(url){ return !!url && !!SUPABASE_URL && (url.startsWith(SUPABASE_URL + '/storage/') || isMediaUrl(url)); }
 function dropFeedWhole(url){
   const entry = feedWhole.get(url);
   if(!entry) return;
@@ -3685,6 +3708,10 @@ function syncFeedMedia(current){
   slides.forEach((slide, k)=>{
     const video = slide.querySelector('video');
     if(!video) return;
+    if(mediaFailures >= 3 && k > i && isMediaUrl(video.dataset.src)){
+      video.dataset.src = storageUrlOf(video.dataset.src);
+      if(isMediaUrl(video.getAttribute('src'))) video.src = video.dataset.src;
+    }
     if(k >= i && k <= i + FEED_LOAD_AHEAD){
       const entry = feedWhole.get(video.dataset.src);
       if(k === i && entry && !entry.objectUrl) dropFeedWhole(video.dataset.src); // 用意が間に合わなかった：読みながら再生する
@@ -3711,7 +3738,7 @@ function syncFeedMedia(current){
 const WARMED_VIDEOS = new Map(); // URL → 先読みした時刻
 const WARM_TTL_MS = 50 * 60 * 1000; // 一時保存は1時間なので、それより少し早めに読み直す
 function warmVideo(url){
-  if(!url || !SUPABASE_URL || !url.startsWith(SUPABASE_URL + '/storage/')) return;
+  if(!isCloudVideoUrl(url)) return;
   const at = WARMED_VIDEOS.get(url);
   if(at && Date.now() - at < WARM_TTL_MS) return;
   WARMED_VIDEOS.set(url, Date.now());
@@ -3857,6 +3884,7 @@ function checkVideoStall(){
     if(at > 0) video.currentTime = at;
     applyPlaybackRate(slide);
   }, { once:true });
+  if(isMediaUrl(video.dataset.src)) video.dataset.src = storageUrlOf(video.dataset.src); // 止まったのが配るサーバーのせいかもしれないので、Supabase から読む
   video.src = video.dataset.src || video.currentSrc;
   video.play().catch(()=>{});
 }
@@ -6450,7 +6478,8 @@ function newUuid(){
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 function postFileUrl(path){
-  return `${SUPABASE_URL}/storage/v1/object/public/${POST_BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}`;
+  const base = MEDIA_URL && mediaFailures < 3 ? MEDIA_URL : SUPABASE_URL + STORAGE_PUBLIC_PATH;
+  return `${base}/${path.split('/').map(encodeURIComponent).join('/')}`;
 }
 // 自分の投稿か（サーバーの投稿はアカウントIDで、端末の中だけの投稿は名前で見分ける）
 function isMyVideo(v){

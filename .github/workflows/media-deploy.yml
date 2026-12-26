@@ -1,0 +1,60 @@
+# 動画・写真を配るサーバー（media/。Cloudflare Workers + R2）を公開する
+# GitHub の「Actions」→ この名前 →「Run workflow」を押したときだけ動く。手順は docs/MEDIA.md
+# 公開しただけでは、アプリはまだ使わない（index.html の MEDIA_URL_DEFAULT にURLを入れると切り替わる）
+# 使う Secrets は「AIサーバーを公開」と同じ：CLOUDFLARE_API_TOKEN（R2 の編集もできるもの）・CLOUDFLARE_ACCOUNT_ID
+name: 動画を配るサーバーを公開
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: media-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: media
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 準備とテスト
+        run: npm ci && npm test
+
+      - name: 置き場所（R2のバケット）を用意する
+        run: |
+          if npx wrangler r2 bucket info zonenow-media > info.txt 2>&1; then echo "もうあります"; exit 0; fi
+          if ! npx wrangler r2 bucket create zonenow-media --location apac > create.txt 2>&1; then
+            cat create.txt
+            echo "::error::R2 の置き場所を作れませんでした。Cloudflare の画面で R2 を使い始める手続き（カードの登録）が済んでいるか、APIトークンに「Workers R2 Storage：編集」があるかを確かめてください"
+            exit 1
+          fi
+
+      - name: 公開する
+        id: deploy
+        run: |
+          set -o pipefail
+          npx wrangler deploy 2>&1 | tee deploy.log
+          URL=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          [ -n "$URL" ] || { echo "::error::公開したURLが分かりませんでした"; exit 1; }
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+
+      - name: 本物の投稿で確かめる（速さも比べる）
+        working-directory: .
+        env:
+          MEDIA: ${{ steps.deploy.outputs.url }}
+        run: |
+          npm ci --ignore-scripts
+          sleep 10
+          node scripts/check-media.js "$MEDIA" | tee -a "$GITHUB_STEP_SUMMARY"

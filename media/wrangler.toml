@@ -1,0 +1,12 @@
+# 動画・写真を配るサーバー。配信料がかからない Cloudflare R2 から配る（しくみは src/handler.js）
+name = "zonenow-media"
+main = "src/worker.js"
+compatibility_date = "2026-10-01"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "zonenow-media"
+
+[vars]
+# 元のファイルの置き場（公開されているURL。鍵はいらない）
+ORIGIN_BASE = "https://zcsczcaaddmfmvdoyjnp.supabase.co/storage/v1/object/public/posts"

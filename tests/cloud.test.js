@@ -30,9 +30,14 @@ function startFakeSupabase() {
     const body = isJson && raw.length ? JSON.parse(raw.toString() || 'null') : null;
     const url = new URL(req.url, 'http://x');
     const send = (status, data) => { res.writeHead(status, { ...cors, 'Content-Type': 'application/json' }); res.end(data === undefined ? '' : JSON.stringify(data)); };
-    const p = url.pathname;
+    let p = url.pathname;
 
     // ---- Storage（投稿のファイル置き場） ----
+    if (p.startsWith('/media/') && req.method !== 'OPTIONS') {
+      if (fake.mediaDown) { res.writeHead(503, cors); return res.end(); }
+      fake.mediaHits.push(p);
+      p = '/storage/v1/object/public/posts/' + p.slice('/media/'.length);
+    }
     const PUBLIC = '/storage/v1/object/public/posts/';
     if (p.startsWith(PUBLIC) && (req.method === 'GET' || req.method === 'HEAD')) {
       const file = fake.files.get(decodeURIComponent(p.slice(PUBLIC.length)));
@@ -729,6 +734,32 @@ function startFakeSupabase() {
   check('スワイプすると、手元に用意した分で再生する', whole.playsLocal, JSON.stringify(whole));
   check('手元の分がだめなら、サーバーから読む', whole.fallback, JSON.stringify(whole));
   check('通り過ぎたら、用意した分を手放す', whole.released, JSON.stringify(whole));
+  // 配るサーバー（R2）に切り替えたとき。今はオフ（空）なので、設定で入れて確かめる
+  check('配るサーバーは、まだオフ（Supabaseから直接読む）', await op.evaluate(() => MEDIA_URL === '' && MEDIA_URL_DEFAULT === ''));
+  {
+    fake.mediaHits = [];
+    const m = await openApp({}, { mediaUrl: `${fake.url}/media/` }, `?v=${vpost.id}`);
+    await m.page.fill('#onboarding-name', 'はいしん'); await m.page.click('#onboarding-grade-chips .chip[data-id="high1"]');
+    await m.page.check('#onboarding-terms'); await m.page.click('#onboarding-submit');
+    const firstSrc = () => m.page.evaluate(id => { const v = document.querySelector(`#feed .short-slide[data-id="${id}"] video`); return v && { data: v.dataset.src, src: v.getAttribute('src') || '' }; }, vpost.id);
+    const viaMedia = await waitFor(async () => { const r = await firstSrc(); return !!r && r.data === `${fake.url}/media/${vpost.media_paths[0]}`; });
+    check('オンにすると、動画も表紙も配るサーバーから読む', viaMedia && await waitFor(() => fake.mediaHits.length > 0) && await m.page.evaluate(id => coverUrlOf(VIDEOS.find(v => v.id === id)).startsWith(MEDIA_URL + '/'), vpost.id), JSON.stringify({ r: await firstSrc(), hits: fake.mediaHits.slice(0, 3) }));
+    fake.mediaDown = true;
+    const back = await m.page.evaluate(async id => {
+      const wait = async f => { for (let i = 0; i < 60; i++) { if (f()) return true; await new Promise(r => setTimeout(r, 100)); } return false; };
+      const v = document.querySelector(`#feed .short-slide[data-id="${id}"] video`);
+      v.src = v.dataset.src + '?x'; v.load();
+      const video = await wait(() => v.getAttribute('src').startsWith(SUPABASE_URL + '/storage/'));
+      const img = new Image(); document.body.appendChild(img); img.src = MEDIA_URL + '/none.jpg';
+      const image = await wait(() => img.getAttribute('src') === SUPABASE_URL + '/storage/v1/object/public/posts/none.jpg'); img.remove();
+      mediaFailures = 3;
+      return { video, image, after: postFileUrl('a/b.mp4').startsWith(SUPABASE_URL + '/storage/') };
+    }, vpost.id);
+    check('配るサーバーが止まっても、動画も写真もSupabaseから読み直す', back.video && back.image && back.after, JSON.stringify(back));
+    fake.mediaDown = false;
+    check('エラーなし（配るサーバー）', !m.errors.length, m.errors.join(' / '));
+    await m.context.close();
+  }
   check('本物の投稿は見本の動画より出やすい', await op.evaluate(() => feedWeight(VIDEOS.find(v => v.cloud), 'high1') > feedWeight(VIDEOS.find(v => !v.cloud && v.grade === 'high1'), 'high1')));
 
   state.section = 'いいね・保存・コメント';

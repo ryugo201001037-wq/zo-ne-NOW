@@ -707,9 +707,11 @@ function startFakeSupabase() {
     WARMED_VIDEOS.clear();
     const slides = [...feedEl.children];
     syncFeedMedia(slides[0]);
-    return slides.slice(1, 1 + FEED_WARM_AHEAD).map(sl => sl.querySelector('video')).filter(v => v && v.dataset.src.startsWith(SUPABASE_URL)).length;
+    const count = n => new Set(slides.slice(1, 1 + n).map(sl => sl.querySelector('video')).filter(v => v && v.dataset.src.startsWith(SUPABASE_URL)).map(v => v.dataset.src)).size;
+    return { now: WARMED_VIDEOS.size, near: count(FEED_WARM_NOW), all: count(FEED_WARM_AHEAD) };
   });
-  check('フィードでは、次の4本までのみんなの動画を先読みする', await waitFor(() => fake.warmed.length === ahead), `${fake.warmed.length}本（${ahead}本のはず）`);
+  check('先読みは、まず次の2本まで', ahead.now === ahead.near, JSON.stringify(ahead));
+  check('今の動画が十分読めてから、4本先まで先読みする', await waitFor(() => fake.warmed.length === ahead.all), `${fake.warmed.length}本 ${JSON.stringify(ahead)}`);
   // 次の1本は、今の動画が十分読めたら丸ごと手元に用意して、スワイプした瞬間に始める
   const whole = await op.evaluate(async id => {
     const wait = async f => { for (let i = 0; i < 60; i++) { if (f()) return true; await new Promise(r => setTimeout(r, 100)); } return false; };
@@ -721,6 +723,9 @@ function startFakeSupabase() {
     feedEl.scrollTo({ top: feedEl.children[1].offsetTop });
     await wait(() => currentSlide === feedEl.children[1]);
     const playsLocal = srcOf(1).startsWith('blob:');
+    // 用意が途中でスワイプしたとき：少ししか届いていなければやめ、半分近く届いていれば続ける
+    const late = got => { const u = feedEl.children[1].querySelector('video').dataset.src; dropFeedWhole(u); let aborted = false; feedWhole.set(u, { ctrl: { abort() { aborted = true; } }, objectUrl: null, got, total: 100 }); syncFeedMedia(feedEl.children[1]); feedWhole.delete(u); return aborted; };
+    const drops = late(10), keeps = !late(60);
     // 手元の分がだめになっても、サーバーから読み直す
     const v = feedEl.children[1].querySelector('video'); v.src = 'blob:' + location.origin + '/none';
     const fallback = await wait(() => v.getAttribute('src') === v.dataset.src);
@@ -728,11 +733,12 @@ function startFakeSupabase() {
     await wait(() => currentSlide === feedEl.children[3]);
     const released = !srcOf(1) && [...feedWhole.keys()].every(u => u !== v.dataset.src);
     renderFeed(VIDEOS.find(x => x.id === id));
-    return { ready, only, playsLocal, fallback, released };
+    return { ready, only, playsLocal, fallback, released, drops, keeps };
   }, vpost.id);
   check('次の1本だけ、丸ごと手元に用意する', whole.ready && whole.only, JSON.stringify(whole));
   check('スワイプすると、手元に用意した分で再生する', whole.playsLocal, JSON.stringify(whole));
   check('手元の分がだめなら、サーバーから読む', whole.fallback, JSON.stringify(whole));
+  check('用意が途中のとき、半分近く届いていれば捨てない', whole.drops && whole.keeps, JSON.stringify(whole));
   check('通り過ぎたら、用意した分を手放す', whole.released, JSON.stringify(whole));
   // 配るサーバー（R2）に切り替えたとき。今はオフ（空）なので、設定で入れて確かめる
   check('配るサーバーは、まだオフ（Supabaseから直接読む）', await op.evaluate(() => MEDIA_URL === '' && MEDIA_URL_DEFAULT === ''));

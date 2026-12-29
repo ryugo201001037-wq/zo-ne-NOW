@@ -33,6 +33,7 @@ function startFakeSupabase() {
     let p = url.pathname;
 
     // ---- Storage（投稿のファイル置き場） ----
+    if (p === '/switch.json') { if (fake.mediaSwitch === null) { res.writeHead(500, cors); return res.end(); } return send(200, { url: fake.mediaSwitch }); }
     if (p.startsWith('/media/') && req.method !== 'OPTIONS') {
       if (fake.mediaDown) { res.writeHead(503, cors); return res.end(); }
       fake.mediaHits.push(p);
@@ -281,7 +282,7 @@ function startFakeSupabase() {
     page.on('pageerror', e => errors.push(e.message));
     await page.addInitScript(([url, init, config]) => {
       window.confirm = () => false;
-      window.ZONENOW_CONFIG = { supabaseUrl: url, supabaseAnonKey: 'test-anon-key', aiServerUrl: '', milestones: false, ...config };
+      window.ZONENOW_CONFIG = { supabaseUrl: url, supabaseAnonKey: 'test-anon-key', aiServerUrl: '', milestones: false, mediaConfigUrl: '', ...config };
       if (!sessionStorage.getItem('seeded')) {
         sessionStorage.setItem('seeded', '1');
         localStorage.setItem('zonenow_first_try_shown', 'true'); // 「まずは5分だけ」は features.test.js で確かめる
@@ -741,7 +742,20 @@ function startFakeSupabase() {
   check('用意が途中のとき、半分近く届いていれば捨てない', whole.drops && whole.keeps, JSON.stringify(whole));
   check('通り過ぎたら、用意した分を手放す', whole.released, JSON.stringify(whole));
   // 配るサーバー（R2）に切り替えたとき。今はオフ（空）なので、設定で入れて確かめる
-  check('配るサーバーは、まだオフ（Supabaseから直接読む）', await op.evaluate(() => MEDIA_URL === '' && MEDIA_URL_DEFAULT === ''));
+  check('配るサーバーは、まだオフ（Supabaseから直接読む）', await op.evaluate(() => MEDIA_URL === '') && JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'media.json'), 'utf8')).url === '');
+  // スイッチ（media.json）：審査なしで切り替えられる。自分たちのサーバー以外は使わない
+  {
+    const good = 'https://zonenow-media.example.workers.dev';
+    const sw = await openApp({}, { mediaConfigUrl: `${fake.url}/switch.json` });
+    const setTo = async url => { fake.mediaSwitch = url; await sw.page.evaluate(() => refreshMediaUrl()); return sw.page.evaluate(() => savedMediaUrl()); };
+    const on = await setTo(good + '/'), evil = await setTo('https://evil.example/x'), on2 = await setTo(good), broken = await setTo(null);
+    await sw.page.reload(); await sw.page.waitForTimeout(400);
+    const used = await sw.page.evaluate(() => [MEDIA_URL, postFileUrl('a/b.mp4')]);
+    const off = await setTo('');
+    check('media.json で、切り替えも取り消しもできる（次に開いたときから）', on === good && used[0] === good && used[1] === good + '/a/b.mp4' && off === '', JSON.stringify({ on, used, off }));
+    check('知らないURLは使わない。読めないときは前のまま', evil === '' && on2 === good && broken === good, JSON.stringify({ evil, on2, broken }));
+    await sw.context.close();
+  }
   {
     fake.mediaHits = [];
     const m = await openApp({}, { mediaUrl: `${fake.url}/media/` }, `?v=${vpost.id}`);

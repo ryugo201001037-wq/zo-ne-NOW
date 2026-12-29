@@ -2610,9 +2610,24 @@ const SYNC_QUEUE_KEY = 'zonenow_sync_queue';
 let cloudClientPromise = null;
 
 // 動画・写真を配るサーバー（Cloudflare R2。media/ のプログラム）。配信料がかからない。
-// 空なら、これまで通り Supabase から直接読む。元に戻したいときも空にするだけでよい（元のファイルは Supabase にある）
-const MEDIA_URL_DEFAULT = '';
-const MEDIA_URL = ('mediaUrl' in zonenowConfig ? zonenowConfig.mediaUrl : MEDIA_URL_DEFAULT).replace(/\/+$/, '');
+// 使うかどうかは、公開ページの media.json の url で決める（空なら、これまで通り Supabase から直接読む）。
+// アプリの審査を待たずに、切り替えも取り消しもできるようにするため。開くたびに読んで端末に控え、次に開いたときから使う
+const MEDIA_URL_KEY = 'zonenow_media_url';
+const MEDIA_CONFIG_URL = 'mediaConfigUrl' in zonenowConfig ? zonenowConfig.mediaConfigUrl : APP_WEB_URL + 'media.json';
+// 自分たちの配るサーバー以外のURLは使わない
+function safeMediaUrl(url){ const u = String(url || '').replace(/\/+$/, ''); return /^https:\/\/zonenow-media\.[a-z0-9-]+\.workers\.dev$/.test(u) ? u : ''; }
+function savedMediaUrl(){ try{ return safeMediaUrl(localStorage.getItem(MEDIA_URL_KEY)); }catch(e){ return ''; } }
+const MEDIA_URL = 'mediaUrl' in zonenowConfig ? zonenowConfig.mediaUrl.replace(/\/+$/, '') : savedMediaUrl();
+async function refreshMediaUrl(){
+  if(!MEDIA_CONFIG_URL || !cloudEnabled()) return;
+  try{
+    const res = await fetch(MEDIA_CONFIG_URL, { cache:'no-store' });
+    if(!res.ok) return; // 読めないときは、前のまま
+    const url = safeMediaUrl((await res.json()).url);
+    if(url) localStorage.setItem(MEDIA_URL_KEY, url); else localStorage.removeItem(MEDIA_URL_KEY);
+  }catch(e){}
+}
+setTimeout(refreshMediaUrl, 5000); // 動画の読み込みのじゃまをしないよう、少し待ってから
 const STORAGE_PUBLIC_PATH = '/storage/v1/object/public/posts';
 let mediaFailures = 0; // 配るサーバーから読めなかった回数。3回続いたら、このあとは Supabase から直接読む
 function isMediaUrl(url){ return !!MEDIA_URL && !!url && url.startsWith(MEDIA_URL + '/'); }

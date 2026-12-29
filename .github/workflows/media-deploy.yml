@@ -1,6 +1,6 @@
 # 動画・写真を配るサーバー（media/。Cloudflare Workers + R2）を公開する
 # GitHub の「Actions」→ この名前 →「Run workflow」を押したときだけ動く。手順は docs/MEDIA.md
-# 公開しただけでは、アプリはまだ使わない（index.html の MEDIA_URL_DEFAULT にURLを入れると切り替わる）
+# 公開しただけでは、アプリはまだ使わない（media.json の url に入れると切り替わる）
 # 使う Secrets は「AIサーバーを公開」と同じ：CLOUDFLARE_API_TOKEN（R2 の編集もできるもの）・CLOUDFLARE_ACCOUNT_ID
 name: 動画を配るサーバーを公開
 

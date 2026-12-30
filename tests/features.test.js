@@ -516,6 +516,42 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
       return { shown, back, max, quiet };
     });
     check('動画が止まったら読み込み中を出し、長く止まれば同じ場所から読み直す（2回まで）', stall.shown && stall.back && stall.max && stall.quiet, JSON.stringify(stall));
+    // iPhoneに自動再生を止められたとき
+    const auto = await v.page.evaluate(async () => {
+      const tick = () => new Promise(r => setTimeout(r, 30));
+      const make = allow => {
+        const slide = createSlide({ ...VIDEOS[0], id: 'auto' + Math.random(), short: '/tests/assets/sample.webm', mediaType: 'video', musicId: null }); feedEl.appendChild(slide);
+        const real = slide.querySelector('video'); let paused = true, muted = true; const log = [];
+        Object.defineProperties(real, { paused: { get: () => paused }, ended: { get: () => false }, muted: { get: () => muted, set: x => { muted = x; } } });
+        real.play = async () => { log.push(muted ? 'muted' : 'sound'); if (!allow(muted)) throw Object.assign(new Error('x'), { name: 'NotAllowedError' }); paused = false; };
+        real.pause = () => { paused = true; };
+        return { slide, real, log, stop: () => { paused = true; } };
+      };
+      const keep = currentSlide, audible = currentAudibleState; currentAudibleState = true; if (keep) deactivateSlide(keep);
+      currentSlide = null; await new Promise(r => setTimeout(r, 200)); soundBlocked = false; // 前の動画の「音つきで流せない」を引き継がない
+      const use = async m => { currentSlide = m.slide; activateSlide(m.slide); await tick(); };
+      const done = m => { deactivateSlide(m.slide); m.slide.remove(); };
+      const o = {};
+      const a = make(() => true); await use(a); a.stop(); checkVideoStall(); await tick();
+      o.resumes = !a.real.paused && !a.real.muted && !a.slide.classList.contains('is-paused');
+      a.stop(); togglePause(a.slide); await tick(); o.oneTap = !a.real.paused && !a.slide.classList.contains('is-paused');
+      togglePause(a.slide); o.normalPause = a.real.paused && a.slide.classList.contains('is-paused'); done(a);
+      let blocked = true;
+      const b = make(m => m || !blocked); await use(b); b.stop(); checkVideoStall(); await tick(); await tick();
+      o.silent = !b.real.paused && b.real.muted && soundBlocked;
+      blocked = false; b.slide.querySelector('[data-role="mute"]').click(); o.soundBack = !b.real.muted && !soundBlocked && currentAudibleState; done(b);
+      let low = true;
+      const c = make(() => !low); await use(c); await tick(); checkVideoStall(); await tick();
+      const n = c.log.length; checkVideoStall(); checkVideoStall(); await tick();
+      o.showsPlay = c.slide.classList.contains('is-paused') && c.log.length === n;
+      low = false; togglePause(c.slide); await tick(); o.lowPowerTap = !c.real.paused && !c.slide.classList.contains('is-paused'); done(c);
+      soundBlocked = false; currentAudibleState = audible; currentSlide = keep; if (keep) activateSlide(keep);
+      return o;
+    });
+    check('黙って止められた動画は、自動で流し直す', auto.resumes, JSON.stringify(auto));
+    check('止まっていた動画は、1回のタップで流れる。流れている動画のタップは一時停止', auto.oneTap && auto.normalPause, JSON.stringify(auto));
+    check('音つきで流せないときは音なしで流し、タップで音が戻る', auto.silent && auto.soundBack, JSON.stringify(auto));
+    check('省電力モードなどで流せないときは▶を出し、1回のタップで流れる', auto.showsPlay && auto.lowPowerTap, JSON.stringify(auto));
     const bps = await v.page.evaluate(() => ({ short: compressVideoBps(30), max: (compressVideoBps(180) + COMPRESS_AUDIO_BPS) * 180 / 8 / 1048576, unknown: compressVideoBps(Infinity) }));
     check('投稿の画質：映像1.8Mbps。3分の動画でも上限の50MBに収まる', bps.short === 1800000 && bps.max < 46 && bps.unknown === 1800000, JSON.stringify(bps));
     // AIの答えに混ざった数式の記号やMarkdownを、ふつうの文字に直す

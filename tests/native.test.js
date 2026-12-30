@@ -46,6 +46,7 @@ async function open(browser, native, { reminderAsked = true, platform = 'ios' } 
   state.section = 'iPhoneアプリの中';
   const app = await open(browser, true);
   const p = app.page;
+  check('アプリでは、音つきで流すための準備はいらない（タップなしで流せる設定）', await p.evaluate(() => { document.body.click(); return SOUND_READY_MAX === 0 && soundReady.length === 0; }));
   check('アプリの中だと分かる', await p.evaluate(() => IS_NATIVE_APP === true));
   check('Service Workerは使わない', await p.evaluate(async () => !(await navigator.serviceWorker.getRegistration())));
   check('アプリの中では、App Storeやホーム画面に追加の案内は出さない', !(await p.$eval('#install-banner', el => el.classList.contains('show'))));

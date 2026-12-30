@@ -3310,6 +3310,7 @@ function createSlide(v){
       ${musicLine ? `<p class="caption-music">${escapeHtml(musicLine)}</p>` : ''}
     </div>
   `;
+  useSoundReadyVideo(slide);
   attachSlideEvents(slide, v);
   return slide;
 }
@@ -3847,6 +3848,7 @@ function playSlide(slide){
     if(!err || err.name !== 'NotAllowedError' || !slide.classList.contains('is-active') || slide.classList.contains('is-paused')) return;
     if(!video.muted){
       soundBlocked = true;
+      if(!soundHintShown){ soundHintShown = true; showToast('画面をタップすると音が出ます'); }
       applySlideAudio(slide);
       playSlide(slide);
     } else if(video.paused){
@@ -3857,12 +3859,40 @@ function playSlide(slide){
     }
   });
 }
+// Safari（ウェブ版）では、タップの中で一度 load() した動画だけが、そのあと音つきで自動再生できる。
+// そこで、タップされるたびに、これから使う動画の部品を用意しておき、新しいスライドで使う（アプリには、この制限がない）
+const SOUND_READY_MAX = 'soundReadyMax' in zonenowConfig ? zonenowConfig.soundReadyMax : (IS_NATIVE_APP ? 0 : 30);
+var soundReady = []; // （起動の途中でもスライドを作るので var。まだ空のときは、ふつうの部品を使う）
+function prepareSoundVideos(){
+  if(!SOUND_READY_MAX) return;
+  while(soundReady.length < SOUND_READY_MAX){
+    const video = document.createElement('video');
+    video.playsInline = true;
+    video.preload = 'none';
+    video.load();
+    soundReady.push(video);
+  }
+  // もう並んでいる、まだ読み込んでいない動画も
+  feedEl.querySelectorAll('.short-slide:not(.is-active) video').forEach(video=>{ if(!video.dataset.loaded) video.load(); });
+}
+function useSoundReadyVideo(slide){
+  const old = slide.querySelector('video'), video = old && soundReady && soundReady.shift();
+  if(!video) return;
+  for(const a of old.attributes) video.setAttribute(a.name, a.value);
+  video.muted = true;
+  old.removeAttribute('src');
+  old.replaceWith(video);
+}
+let soundHintShown = false;
 document.addEventListener('click', e=>{
+  prepareSoundVideos();
   if(!soundBlocked) return;
   soundBlocked = false;
-  const slide = e.target.closest && e.target.closest('.short-slide.is-active') || currentSlide;
-  if(slide) applySlideAudio(slide);
-  if(e.target.closest && e.target.closest('[data-role="mute"]')) e.stopPropagation(); // 音を戻すつもりのタップなので、消さない
+  const target = e.target.closest ? e.target : document.body;
+  const slide = target.closest('.short-slide.is-active');
+  if(slide || currentSlide) applySlideAudio(slide || currentSlide);
+  // 音を戻すためのタップで、音を消したり一時停止したりしない
+  if(target.closest('[data-role="mute"]') || (slide && !target.closest('button, .action-rail, .seek-bar'))) e.stopPropagation();
 }, true);
 function applySlideAudio(slide){
   const video = slide.querySelector('video');

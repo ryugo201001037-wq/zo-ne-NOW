@@ -539,7 +539,12 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
       let blocked = true;
       const b = make(m => m || !blocked); await use(b); b.stop(); checkVideoStall(); await tick(); await tick();
       o.silent = !b.real.paused && b.real.muted && soundBlocked;
-      blocked = false; b.slide.querySelector('[data-role="mute"]').click(); o.soundBack = !b.real.muted && !soundBlocked && currentAudibleState; done(b);
+      blocked = false; b.slide.querySelector('[data-role="mute"]').click(); o.soundBack = !b.real.muted && !soundBlocked && currentAudibleState;
+      soundBlocked = true; applySlideAudio(b.slide); b.slide.querySelector('.caption-text').click(); await new Promise(r => setTimeout(r, DOUBLE_TAP_MS + 80));
+      o.tapKeepsPlaying = !b.real.muted && !b.real.paused && !b.slide.classList.contains('is-paused'); done(b);
+      // タップのときに用意した部品を、次のスライドで使う（中身の設定は同じ）
+      const ready = soundReady[0], left = soundReady.length; const nextSlide = createSlide({ ...VIDEOS[0], id: 'ready', short: '/tests/assets/sample.webm', mediaType: 'video', musicId: null });
+      const nv = nextSlide.querySelector('video'); o.readyUsed = left === SOUND_READY_MAX && nv === ready && soundReady.length === left - 1 && nv.muted && nv.dataset.src === '/tests/assets/sample.webm' && nv.getAttribute('src') === '/tests/assets/sample.webm' && nextSlide.querySelectorAll('video').length === 1;
       let low = true;
       const c = make(() => !low); await use(c); await tick(); checkVideoStall(); await tick();
       const n = c.log.length; checkVideoStall(); checkVideoStall(); await tick();
@@ -551,6 +556,8 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
     check('黙って止められた動画は、自動で流し直す', auto.resumes, JSON.stringify(auto));
     check('止まっていた動画は、1回のタップで流れる。流れている動画のタップは一時停止', auto.oneTap && auto.normalPause, JSON.stringify(auto));
     check('音つきで流せないときは音なしで流し、タップで音が戻る', auto.silent && auto.soundBack, JSON.stringify(auto));
+    check('音を戻すタップでは、一時停止にならない', auto.tapKeepsPlaying, JSON.stringify(auto));
+    check('タップしたあとの新しい動画は、音つきで流せる部品を使う', auto.readyUsed, JSON.stringify(auto));
     check('省電力モードなどで流せないときは▶を出し、1回のタップで流れる', auto.showsPlay && auto.lowPowerTap, JSON.stringify(auto));
     const bps = await v.page.evaluate(() => ({ short: compressVideoBps(30), max: (compressVideoBps(180) + COMPRESS_AUDIO_BPS) * 180 / 8 / 1048576, unknown: compressVideoBps(Infinity) }));
     check('投稿の画質：映像1.8Mbps。3分の動画でも上限の50MBに収まる', bps.short === 1800000 && bps.max < 46 && bps.unknown === 1800000, JSON.stringify(bps));

@@ -18,6 +18,21 @@
 
 Secrets を入れて「Androidアプリを作る」を動かすと、`zonenow-release-aab`（Google Play にアップロードするファイル）もできる。
 
+### 鍵の作り方（ブラウザだけでできる）
+デベロッパーアカウントの持ち主が、本人の Google アカウントで https://shell.cloud.google.com を開き、次をそのまま貼る（1回だけ）。
+```bash
+cd ~ && if [ -e zonenow-upload.jks ]; then echo "もう作ってあります"; else
+PW=$(openssl rand -hex 16)
+keytool -genkeypair -keystore zonenow-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000 -storepass "$PW" -keypass "$PW" -dname "CN=ZoneNOW, O=ZoneNOW, C=JP"
+{ echo "ANDROID_KEYSTORE_PASSWORD"; echo "$PW"; echo; echo "ANDROID_KEY_ALIAS"; echo "upload"; echo; echo "ANDROID_KEY_PASSWORD"; echo "$PW"; echo; echo "ANDROID_KEYSTORE_BASE64"; base64 -w0 zonenow-upload.jks; echo; } > zonenow-secrets.txt
+echo "できました"; fi
+```
+1. `cat ~/zonenow-secrets.txt` で出てくる4つを、GitHub の Settings → Secrets and variables → Actions に、同じ名前で入れる
+2. `zonenow-upload.jks` と `zonenow-secrets.txt` をダウンロードし、人に見えない場所に保管する
+3. 画面を写真に撮ったり、チャットに貼ったりしない
+
+（コマンドは捨てる用の鍵で確認済み。Cloud Shell の上ではまだ試していない）
+
 ## 3. Google Play Console でやること
 1. デベロッパー登録（25ドル・本人確認）
 2. アプリを作成（アプリ名「ゾーンNOW」・無料）

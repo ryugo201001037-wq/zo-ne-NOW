@@ -181,6 +181,8 @@ const { check, state, report } = createChecker();
   check('一周すると1xに戻る', (await page.textContent(speedSel)) === '1x' && (await page.$eval(`${s0} video`, v => v.playbackRate)) === 1);
 
   // パソコンのキーボード：スペースで一時停止／再生、→で5秒進める
+  // （遅い環境では、ここまでの間に3回見終わって自動で止まっていることがあるので、1回目の最初からにしておく）
+  await page.$eval(s0, el => { el.dataset.plays = '1'; el.classList.remove('is-paused'); const v = el.querySelector('video'); v.currentTime = 0; return v.play().catch(() => {}); });
   await page.keyboard.press(' ');
   check('スペースで一時停止', await page.$eval(s0, el => el.classList.contains('is-paused')));
   // テスト動画は約1.8秒でループするので、止めたまま確かめる

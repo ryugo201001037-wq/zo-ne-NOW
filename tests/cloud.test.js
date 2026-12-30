@@ -30,9 +30,15 @@ function startFakeSupabase() {
     const body = isJson && raw.length ? JSON.parse(raw.toString() || 'null') : null;
     const url = new URL(req.url, 'http://x');
     const send = (status, data) => { res.writeHead(status, { ...cors, 'Content-Type': 'application/json' }); res.end(data === undefined ? '' : JSON.stringify(data)); };
-    const p = url.pathname;
+    let p = url.pathname;
 
     // ---- Storage（投稿のファイル置き場） ----
+    if (p === '/switch.json') { if (fake.mediaSwitch === null) { res.writeHead(500, cors); return res.end(); } return send(200, { url: fake.mediaSwitch }); }
+    if (p.startsWith('/media/') && req.method !== 'OPTIONS') {
+      if (fake.mediaDown) { res.writeHead(503, cors); return res.end(); }
+      fake.mediaHits.push(p);
+      p = '/storage/v1/object/public/posts/' + p.slice('/media/'.length);
+    }
     const PUBLIC = '/storage/v1/object/public/posts/';
     if (p.startsWith(PUBLIC) && (req.method === 'GET' || req.method === 'HEAD')) {
       const file = fake.files.get(decodeURIComponent(p.slice(PUBLIC.length)));
@@ -276,7 +282,7 @@ function startFakeSupabase() {
     page.on('pageerror', e => errors.push(e.message));
     await page.addInitScript(([url, init, config]) => {
       window.confirm = () => false;
-      window.ZONENOW_CONFIG = { supabaseUrl: url, supabaseAnonKey: 'test-anon-key', aiServerUrl: '', milestones: false, ...config };
+      window.ZONENOW_CONFIG = { supabaseUrl: url, supabaseAnonKey: 'test-anon-key', aiServerUrl: '', milestones: false, mediaConfigUrl: '', ...config };
       if (!sessionStorage.getItem('seeded')) {
         sessionStorage.setItem('seeded', '1');
         localStorage.setItem('zonenow_first_try_shown', 'true'); // 「まずは5分だけ」は features.test.js で確かめる
@@ -702,9 +708,11 @@ function startFakeSupabase() {
     WARMED_VIDEOS.clear();
     const slides = [...feedEl.children];
     syncFeedMedia(slides[0]);
-    return slides.slice(1, 1 + FEED_WARM_AHEAD).map(sl => sl.querySelector('video')).filter(v => v && v.dataset.src.startsWith(SUPABASE_URL)).length;
+    const count = n => new Set(slides.slice(1, 1 + n).map(sl => sl.querySelector('video')).filter(v => v && v.dataset.src.startsWith(SUPABASE_URL)).map(v => v.dataset.src)).size;
+    return { now: WARMED_VIDEOS.size, near: count(FEED_WARM_NOW), all: count(FEED_WARM_AHEAD) };
   });
-  check('フィードでは、次の4本までのみんなの動画を先読みする', await waitFor(() => fake.warmed.length === ahead), `${fake.warmed.length}本（${ahead}本のはず）`);
+  check('先読みは、まず次の2本まで', ahead.now === ahead.near, JSON.stringify(ahead));
+  check('今の動画が十分読めてから、4本先まで先読みする', await waitFor(() => fake.warmed.length === ahead.all), `${fake.warmed.length}本 ${JSON.stringify(ahead)}`);
   // 次の1本は、今の動画が十分読めたら丸ごと手元に用意して、スワイプした瞬間に始める
   const whole = await op.evaluate(async id => {
     const wait = async f => { for (let i = 0; i < 60; i++) { if (f()) return true; await new Promise(r => setTimeout(r, 100)); } return false; };
@@ -716,6 +724,9 @@ function startFakeSupabase() {
     feedEl.scrollTo({ top: feedEl.children[1].offsetTop });
     await wait(() => currentSlide === feedEl.children[1]);
     const playsLocal = srcOf(1).startsWith('blob:');
+    // 用意が途中でスワイプしたとき：少ししか届いていなければやめ、半分近く届いていれば続ける
+    const late = got => { const u = feedEl.children[1].querySelector('video').dataset.src; dropFeedWhole(u); let aborted = false; feedWhole.set(u, { ctrl: { abort() { aborted = true; } }, objectUrl: null, got, total: 100 }); syncFeedMedia(feedEl.children[1]); feedWhole.delete(u); return aborted; };
+    const drops = late(10), keeps = !late(60);
     // 手元の分がだめになっても、サーバーから読み直す
     const v = feedEl.children[1].querySelector('video'); v.src = 'blob:' + location.origin + '/none';
     const fallback = await wait(() => v.getAttribute('src') === v.dataset.src);
@@ -723,12 +734,52 @@ function startFakeSupabase() {
     await wait(() => currentSlide === feedEl.children[3]);
     const released = !srcOf(1) && [...feedWhole.keys()].every(u => u !== v.dataset.src);
     renderFeed(VIDEOS.find(x => x.id === id));
-    return { ready, only, playsLocal, fallback, released };
+    return { ready, only, playsLocal, fallback, released, drops, keeps };
   }, vpost.id);
   check('次の1本だけ、丸ごと手元に用意する', whole.ready && whole.only, JSON.stringify(whole));
   check('スワイプすると、手元に用意した分で再生する', whole.playsLocal, JSON.stringify(whole));
   check('手元の分がだめなら、サーバーから読む', whole.fallback, JSON.stringify(whole));
+  check('用意が途中のとき、半分近く届いていれば捨てない', whole.drops && whole.keeps, JSON.stringify(whole));
   check('通り過ぎたら、用意した分を手放す', whole.released, JSON.stringify(whole));
+  // 配るサーバー（R2）に切り替えたとき。今はオフ（空）なので、設定で入れて確かめる
+  check('配るサーバーは、まだオフ（Supabaseから直接読む）', await op.evaluate(() => MEDIA_URL === '') && JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'media.json'), 'utf8')).url === '');
+  // スイッチ（media.json）：審査なしで切り替えられる。自分たちのサーバー以外は使わない
+  {
+    const good = 'https://zonenow-media.example.workers.dev';
+    const sw = await openApp({}, { mediaConfigUrl: `${fake.url}/switch.json` });
+    const setTo = async url => { fake.mediaSwitch = url; await sw.page.evaluate(() => refreshMediaUrl()); return sw.page.evaluate(() => savedMediaUrl()); };
+    const on = await setTo(good + '/'), evil = await setTo('https://evil.example/x'), on2 = await setTo(good), broken = await setTo(null);
+    await sw.page.reload(); await sw.page.waitForTimeout(400);
+    const used = await sw.page.evaluate(() => [MEDIA_URL, postFileUrl('a/b.mp4')]);
+    const off = await setTo('');
+    check('media.json で、切り替えも取り消しもできる（次に開いたときから）', on === good && used[0] === good && used[1] === good + '/a/b.mp4' && off === '', JSON.stringify({ on, used, off }));
+    check('知らないURLは使わない。読めないときは前のまま', evil === '' && on2 === good && broken === good, JSON.stringify({ evil, on2, broken }));
+    await sw.context.close();
+  }
+  {
+    fake.mediaHits = [];
+    const m = await openApp({}, { mediaUrl: `${fake.url}/media/` }, `?v=${vpost.id}`);
+    await m.page.fill('#onboarding-name', 'はいしん'); await m.page.click('#onboarding-grade-chips .chip[data-id="high1"]');
+    await m.page.check('#onboarding-terms'); await m.page.click('#onboarding-submit');
+    const firstSrc = () => m.page.evaluate(id => { const v = document.querySelector(`#feed .short-slide[data-id="${id}"] video`); return v && { data: v.dataset.src, src: v.getAttribute('src') || '' }; }, vpost.id);
+    const viaMedia = await waitFor(async () => { const r = await firstSrc(); return !!r && r.data === `${fake.url}/media/${vpost.media_paths[0]}`; });
+    check('オンにすると、動画も表紙も配るサーバーから読む', viaMedia && await waitFor(() => fake.mediaHits.length > 0) && await m.page.evaluate(id => coverUrlOf(VIDEOS.find(v => v.id === id)).startsWith(MEDIA_URL + '/'), vpost.id), JSON.stringify({ r: await firstSrc(), hits: fake.mediaHits.slice(0, 3) }));
+    fake.mediaDown = true;
+    const back = await m.page.evaluate(async id => {
+      const wait = async f => { for (let i = 0; i < 60; i++) { if (f()) return true; await new Promise(r => setTimeout(r, 100)); } return false; };
+      const v = document.querySelector(`#feed .short-slide[data-id="${id}"] video`);
+      v.src = v.dataset.src + '?x'; v.load();
+      const video = await wait(() => v.getAttribute('src').startsWith(SUPABASE_URL + '/storage/'));
+      const img = new Image(); document.body.appendChild(img); img.src = MEDIA_URL + '/none.jpg';
+      const image = await wait(() => img.getAttribute('src') === SUPABASE_URL + '/storage/v1/object/public/posts/none.jpg'); img.remove();
+      mediaFailures = 3;
+      return { video, image, after: postFileUrl('a/b.mp4').startsWith(SUPABASE_URL + '/storage/') };
+    }, vpost.id);
+    check('配るサーバーが止まっても、動画も写真もSupabaseから読み直す', back.video && back.image && back.after, JSON.stringify(back));
+    fake.mediaDown = false;
+    check('エラーなし（配るサーバー）', !m.errors.length, m.errors.join(' / '));
+    await m.context.close();
+  }
   check('本物の投稿は見本の動画より出やすい', await op.evaluate(() => feedWeight(VIDEOS.find(v => v.cloud), 'high1') > feedWeight(VIDEOS.find(v => !v.cloud && v.grade === 'high1'), 'high1')));
 
   state.section = 'いいね・保存・コメント';

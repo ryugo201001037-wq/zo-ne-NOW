@@ -92,6 +92,20 @@
   }
   /* 横長・正方形に近い動画や写真は、画面いっぱいに広げると切れすぎるので、全体を見せる（上下は黒）。縦長は画面いっぱいのまま */
   .short-slide video.fit-contain, .short-slide .short-media-image.fit-contain{ object-fit:contain; }
+  /* 写真は、全部届いてから見せる（読み込みの途中の、下が黒い写真を見せない） */
+  .photo-single{ position:absolute; inset:0; }
+  .photo-holder .short-media-image{ opacity:0; }
+  .photo-holder.is-ready .short-media-image{ opacity:1; transition:opacity .15s; }
+  .photo-holder:not(.is-ready):not(.is-failed)::after{
+    content:''; position:absolute; left:50%; top:50%; width:34px; height:34px; margin:-17px 0 0 -17px; border-radius:50%;
+    border:3px solid rgba(255,255,255,.25); border-top-color:#fff; animation:photo-spin .9s linear infinite;
+  }
+  @keyframes photo-spin{ to{ transform:rotate(360deg); } }
+  .photo-retry{
+    display:none; position:absolute; left:50%; top:50%; transform:translate(-50%, -50%); z-index:6; min-height:44px; padding:0 20px;
+    border-radius:99px; background:rgba(255,255,255,.92); color:#10131A; font-family:var(--font-ui); font-size:13px; font-weight:700; white-space:nowrap;
+  }
+  .photo-holder.is-failed .photo-retry{ display:block; }
   /* 複数枚の写真：横スワイプで切り替え */
   .photo-track{
     position:absolute; inset:0; display:flex; overflow-x:auto; overflow-y:hidden;
@@ -2595,6 +2609,38 @@ const SUPABASE_ANON_KEY = 'supabaseAnonKey' in zonenowConfig ? zonenowConfig.sup
 const SYNC_QUEUE_KEY = 'zonenow_sync_queue';
 let cloudClientPromise = null;
 
+// 動画・写真を配るサーバー（Cloudflare R2。media/ のプログラム）。配信料がかからない。
+// 使うかどうかは、公開ページの media.json の url で決める（空なら、これまで通り Supabase から直接読む）。
+// アプリの審査を待たずに、切り替えも取り消しもできるようにするため。開くたびに読んで端末に控え、次に開いたときから使う
+const MEDIA_URL_KEY = 'zonenow_media_url';
+const MEDIA_CONFIG_URL = 'mediaConfigUrl' in zonenowConfig ? zonenowConfig.mediaConfigUrl : APP_WEB_URL + 'media.json';
+// 自分たちの配るサーバー以外のURLは使わない
+function safeMediaUrl(url){ const u = String(url || '').replace(/\/+$/, ''); return /^https:\/\/zonenow-media\.[a-z0-9-]+\.workers\.dev$/.test(u) ? u : ''; }
+function savedMediaUrl(){ try{ return safeMediaUrl(localStorage.getItem(MEDIA_URL_KEY)); }catch(e){ return ''; } }
+const MEDIA_URL = 'mediaUrl' in zonenowConfig ? zonenowConfig.mediaUrl.replace(/\/+$/, '') : savedMediaUrl();
+async function refreshMediaUrl(){
+  if(!MEDIA_CONFIG_URL || !cloudEnabled()) return;
+  try{
+    const res = await fetch(MEDIA_CONFIG_URL, { cache:'no-store' });
+    if(!res.ok) return; // 読めないときは、前のまま
+    const url = safeMediaUrl((await res.json()).url);
+    if(url) localStorage.setItem(MEDIA_URL_KEY, url); else localStorage.removeItem(MEDIA_URL_KEY);
+  }catch(e){}
+}
+setTimeout(refreshMediaUrl, 5000); // 動画の読み込みのじゃまをしないよう、少し待ってから
+const STORAGE_PUBLIC_PATH = '/storage/v1/object/public/posts';
+let mediaFailures = 0; // 配るサーバーから読めなかった回数。3回続いたら、このあとは Supabase から直接読む
+function isMediaUrl(url){ return !!MEDIA_URL && !!url && url.startsWith(MEDIA_URL + '/'); }
+function storageUrlOf(url){ return isMediaUrl(url) ? SUPABASE_URL + STORAGE_PUBLIC_PATH + url.slice(MEDIA_URL.length) : url; }
+// 写真・アイコンが配るサーバーから読めなければ、Supabase から読み直す（動画は createSlide の中で同じことをする）
+document.addEventListener('error', e=>{
+  const img = e.target;
+  if(!img || img.tagName !== 'IMG' || !isMediaUrl(img.getAttribute('src'))) return;
+  mediaFailures++;
+  if(img.dataset.state) return; // フィードの写真は startPhoto が読み直す
+  img.src = storageUrlOf(img.getAttribute('src'));
+}, true);
+
 function cloudEnabled(){ return !!(SUPABASE_URL && SUPABASE_ANON_KEY); }
 
 // Supabaseのライブラリ（vendor/supabase.js）は、使うときだけ読み込む
@@ -3271,14 +3317,63 @@ function createSlide(v){
 // 写真1枚ならそのまま、複数枚なら横スワイプのカルーセルにする
 function photoMediaHtml(v){
   const urls = v.images && v.images.length ? v.images : [v.short];
-  if(urls.length === 1) return `<img class="short-media-image" src="${urls[0]}" alt="" />`;
+  const photo = u=> `<img class="short-media-image" data-src="${escapeHtml(u)}" alt="" /><button class="photo-retry">写真をもう一度読み込む</button>`;
+  if(urls.length === 1) return `<div class="photo-single photo-holder">${photo(urls[0])}</div>`;
   return `
     <div class="photo-track">
-      ${urls.map(u=> `<div class="photo-page"><img class="short-media-image" src="${u}" alt="" /></div>`).join('')}
+      ${urls.map(u=> `<div class="photo-page photo-holder">${photo(u)}</div>`).join('')}
     </div>
     <div class="photo-dots">${urls.map((_, i)=> `<span class="${i === 0 ? 'active' : ''}"></span>`).join('')}</div>
     <div class="photo-count">1/${urls.length}</div>
   `;
+}
+
+// ---- 写真を読む ----
+// 投稿1つに最大20枚あるので、見ている写真とその先だけを読む（一度に全部読むと、どれも途中で止まり、動画の通信もじゃまする）。
+// 遠い写真は手放す（大きな写真をたくさん持ちすぎると、スマホのメモリが足りなくなって黒くなることがあるため）
+const PHOTO_AHEAD = 2, PHOTO_KEEP = 3, PHOTO_TRIES = 3;
+const PHOTO_RETRY_MS = 'photoRetryMs' in zonenowConfig ? zonenowConfig.photoRetryMs : 1200;
+function releasePhoto(img){
+  if(!img.dataset.state) return;
+  delete img.dataset.state;
+  img.onload = img.onerror = null;
+  img.removeAttribute('src');
+  img.parentElement.classList.remove('is-ready', 'is-failed');
+}
+function startPhoto(img, slide){
+  if(img.dataset.state) return;
+  const holder = img.parentElement;
+  img.dataset.state = 'loading';
+  holder.classList.remove('is-ready', 'is-failed');
+  let tries = 0;
+  const still = ()=> img.dataset.state === 'loading';
+  img.onload = async ()=>{
+    // 絵として組み立て終わってから見せる（返事がないときは、待たずに見せる）
+    try{ if(img.decode) await Promise.race([img.decode(), new Promise(r=> setTimeout(r, 1500))]); }catch(e){}
+    if(!still()) return;
+    img.dataset.state = 'done';
+    holder.classList.add('is-ready');
+    if(slide.classList.contains('is-active')) loadSlidePhotos(slide);
+  };
+  img.onerror = ()=>{
+    if(!still()) return;
+    img.dataset.src = storageUrlOf(img.dataset.src);
+    if(++tries >= PHOTO_TRIES){ img.dataset.state = 'failed'; holder.classList.add('is-failed'); return; }
+    setTimeout(()=>{ if(still()){ img.removeAttribute('src'); img.src = img.dataset.src; } }, PHOTO_RETRY_MS * tries);
+  };
+  img.src = img.dataset.src;
+}
+function loadSlidePhotos(slide, ahead = PHOTO_AHEAD){
+  const imgs = [...slide.querySelectorAll('.short-media-image')];
+  if(!imgs.length) return;
+  const track = slide.querySelector('.photo-track');
+  const at = track && track.clientWidth ? Math.round(track.scrollLeft / track.clientWidth) : 0;
+  imgs.forEach((img, n)=>{ if(Math.abs(n - at) > PHOTO_KEEP) releasePhoto(img); });
+  for(let n = at; n <= at + ahead && n < imgs.length; n++){
+    if(n > at + 1 && imgs[at].dataset.state === 'loading') break; // 2枚先は、今の写真が届いてから
+    startPhoto(imgs[n], slide);
+  }
+  if(at > 0 && ahead && imgs[at].dataset.state !== 'loading') startPhoto(imgs[at - 1], slide);
 }
 
 function attachSlideEvents(slide, v){
@@ -3308,6 +3403,13 @@ function attachSlideEvents(slide, v){
         if(slide.classList.contains('is-active')) video.play().catch(()=>{});
         return;
       }
+      if(isMediaUrl(video.dataset.src) && navigator.onLine){ // 配るサーバー（R2）がだめなら、Supabase から直接読む
+        mediaFailures++;
+        video.dataset.src = storageUrlOf(video.dataset.src);
+        video.src = video.dataset.src;
+        if(slide.classList.contains('is-active')) video.play().catch(()=>{});
+        return;
+      }
       slide.classList.remove('is-loading');
       slide.classList.add('is-error');
       statusText.textContent = navigator.onLine ? '動画を読み込めませんでした' : 'オフラインのため、動画を読み込めません';
@@ -3330,8 +3432,13 @@ function attachSlideEvents(slide, v){
       const index = Math.round(track.scrollLeft / track.clientWidth);
       dots.forEach((d, i)=> d.classList.toggle('active', i === index));
       count.textContent = `${index + 1}/${dots.length}`;
+      if(slide.classList.contains('is-active')) loadSlidePhotos(slide);
     }, { passive:true });
   }
+  slide.querySelectorAll('.photo-retry').forEach(btn=> btn.addEventListener('click', ()=>{
+    releasePhoto(btn.parentElement.querySelector('.short-media-image'));
+    loadSlidePhotos(slide);
+  }));
 
   // 音のON/OFF（スライドをまたいで状態を引き継ぐ。音のない写真投稿にはボタン自体がない）
   const muteBtn = slide.querySelector('[data-role="mute"]');
@@ -3623,13 +3730,14 @@ function appendFeedBatch(){
 // まるごと読むのは、今見ている1本と、その次の1本だけ（通信量＝Supabaseの配信量を抑えるため）。
 // 次の1本は、今の動画が十分読めてから手元に用意する。スワイプした瞬間に始まり、途中で止まらない。
 // 通り過ぎた動画・2本以上先の動画は読み込みを手放す（途中まで読んでいても、そこで止める）。
-// 4本先までは、配信の一時保存（CDN）に先頭だけ入れておく
-const FEED_LOAD_AHEAD = 1, FEED_WARM_AHEAD = 4;
+// 2本先までは、配信の一時保存（CDN）に先頭だけ入れておく。3・4本先は、今の動画が十分読めてから（通信を取り合わないように）
+const FEED_LOAD_AHEAD = 1, FEED_WARM_NOW = 2, FEED_WARM_AHEAD = 4;
 const FEED_WHOLE_WAIT_MS = 700;                    // すぐ飛ばしているときは用意しない（むだに読まない）
 const FEED_WHOLE_MAX_BYTES = 25 * 1024 * 1024;     // 大きすぎる動画は、端末のメモリを使いすぎるので用意しない
-const feedWhole = new Map(); // 動画のURL → { ctrl, objectUrl }
+const FEED_WHOLE_KEEP = 0.3;                       // これ以上読めていれば、間に合わなくても捨てずに最後まで読む
+const feedWhole = new Map(); // 動画のURL → { ctrl, objectUrl, got, total }
 let feedWholeTimer = null;
-function isCloudVideoUrl(url){ return !!url && !!SUPABASE_URL && url.startsWith(SUPABASE_URL + '/storage/'); }
+function isCloudVideoUrl(url){ return !!url && !!SUPABASE_URL && (url.startsWith(SUPABASE_URL + '/storage/') || isMediaUrl(url)); }
 function dropFeedWhole(url){
   const entry = feedWhole.get(url);
   if(!entry) return;
@@ -3644,34 +3752,47 @@ function hasEnoughAhead(video){
   const end = b.length ? b.end(b.length - 1) : 0;
   return end - video.currentTime > 10 || (video.duration > 0 && end >= video.duration - 0.5);
 }
-function scheduleFeedWhole(slide, next){
+function warmSlide(slide){ const video = slide.querySelector('video'); if(video) warmVideo(video.dataset.src); }
+function scheduleFeedWhole(slide, next, later){
   clearInterval(feedWholeTimer);
-  const video = next && next.querySelector('video');
+  if(!next) return;
+  const video = next.querySelector('video');
   const url = video && video.dataset.src;
-  if(!isCloudVideoUrl(url) || feedWhole.has(url)) return;
   const since = Date.now();
   feedWholeTimer = setInterval(()=>{
     if(!next.isConnected || (currentSlide && currentSlide !== slide)){ clearInterval(feedWholeTimer); return; }
     if(document.hidden || currentSlide !== slide || Date.now() - since < FEED_WHOLE_WAIT_MS) return;
     if(!hasEnoughAhead(slide.querySelector('video'))) return;
     clearInterval(feedWholeTimer);
-    loadFeedWhole(next, video, url);
+    const ready = isCloudVideoUrl(url) && !feedWhole.has(url) ? loadFeedWhole(next, video, url) : Promise.resolve();
+    ready.then(()=>{ if(currentSlide === slide) later.forEach(warmSlide); });
   }, 250);
 }
 async function loadFeedWhole(slide, video, url){
-  const entry = { ctrl:new AbortController(), objectUrl:null };
+  const entry = { ctrl:new AbortController(), objectUrl:null, got:0, total:0 };
   feedWhole.set(url, entry);
   try{
     const res = await fetch(url, { signal:entry.ctrl.signal });
     if(!res.ok) throw new Error('http ' + res.status);
-    if(Number(res.headers.get('content-length')) > FEED_WHOLE_MAX_BYTES){ entry.ctrl.abort(); return; }
-    const blob = await res.blob();
+    entry.total = Number(res.headers.get('content-length')) || 0;
+    if(entry.total > FEED_WHOLE_MAX_BYTES){ entry.ctrl.abort(); return; }
+    const reader = res.body.getReader(), chunks = [];
+    for(;;){
+      const { value, done } = await reader.read();
+      if(done) break;
+      chunks.push(value);
+      entry.got += value.length;
+    }
+    const blob = new Blob(chunks, { type: res.headers.get('content-type') || 'video/mp4' });
     if(feedWhole.get(url) !== entry) return; // もう通り過ぎた
     entry.objectUrl = URL.createObjectURL(blob);
-    if(slide.isConnected && !slide.classList.contains('is-active')){
+    const active = slide.classList.contains('is-active');
+    if(active && (video.currentTime > 0 || video.readyState >= 3 || slide.classList.contains('is-paused'))){ dropFeedWhole(url); return; } // もう始まっている
+    if(slide.isConnected){
       video.preload = 'auto';
       video.src = entry.objectUrl;
       video.dataset.loaded = '1';
+      if(active) video.play().catch(()=>{}); // まだ始まっていなければ、手元にそろった分で始める
     }
   }catch(e){
     if(feedWhole.get(url) === entry) feedWhole.delete(url); // 用意できなくても、いつも通り読みながら再生する
@@ -3684,10 +3805,19 @@ function syncFeedMedia(current){
   const near = new Set();
   slides.forEach((slide, k)=>{
     const video = slide.querySelector('video');
-    if(!video) return;
+    if(!video){
+      if(k === i + 1) loadSlidePhotos(slide, 0); // 次の投稿が写真なら、1枚目だけ
+      else if(k !== i) slide.querySelectorAll('.short-media-image').forEach(releasePhoto);
+      return;
+    }
+    if(mediaFailures >= 3 && k > i && isMediaUrl(video.dataset.src)){
+      video.dataset.src = storageUrlOf(video.dataset.src);
+      if(isMediaUrl(video.getAttribute('src'))) video.src = video.dataset.src;
+    }
     if(k >= i && k <= i + FEED_LOAD_AHEAD){
       const entry = feedWhole.get(video.dataset.src);
-      if(k === i && entry && !entry.objectUrl) dropFeedWhole(video.dataset.src); // 用意が間に合わなかった：読みながら再生する
+      // 用意が間に合わなかった：読みながら再生する。半分近く届いているなら、そのまま最後まで読んで、先にそろったほうで始める
+      if(k === i && entry && !entry.objectUrl && !(entry.total && entry.got / entry.total >= FEED_WHOLE_KEEP)) dropFeedWhole(video.dataset.src);
       video.preload = k === i || (entry && entry.objectUrl) ? 'auto' : 'metadata';
       if(!video.getAttribute('src')) video.src = video.dataset.src;
       video.dataset.loaded = '1';
@@ -3699,19 +3829,16 @@ function syncFeedMedia(current){
     }
   });
   [...feedWhole.keys()].forEach(url=>{ if(!near.has(url)) dropFeedWhole(url); });
-  scheduleFeedWhole(current, slides[i + 1]);
+  scheduleFeedWhole(current, slides[i + 1], slides.slice(i + 1 + FEED_WARM_NOW, i + 1 + FEED_WARM_AHEAD));
   // 次に出る動画は、配信の一時保存に入れておく（スワイプしたときにすぐ始まるように）
-  slides.slice(i + 1, i + 1 + FEED_WARM_AHEAD).forEach(slide=>{
-    const video = slide.querySelector('video');
-    if(video) warmVideo(video.dataset.src);
-  });
+  slides.slice(i + 1, i + 1 + FEED_WARM_NOW).forEach(warmSlide);
 }
 // みんなの投稿の動画は、配信の一時保存（CDN）に入っていないと、最初のデータが届くまで約2秒かかる（入っていれば約0.2秒）。
 // 先頭を少し読むだけで動画まるごとが一時保存に入るので、次に出る動画を先に少しだけ読んでおく
 const WARMED_VIDEOS = new Map(); // URL → 先読みした時刻
 const WARM_TTL_MS = 50 * 60 * 1000; // 一時保存は1時間なので、それより少し早めに読み直す
 function warmVideo(url){
-  if(!url || !SUPABASE_URL || !url.startsWith(SUPABASE_URL + '/storage/')) return;
+  if(!isCloudVideoUrl(url)) return;
   const at = WARMED_VIDEOS.get(url);
   if(at && Date.now() - at < WARM_TTL_MS) return;
   WARMED_VIDEOS.set(url, Date.now());
@@ -3857,6 +3984,7 @@ function checkVideoStall(){
     if(at > 0) video.currentTime = at;
     applyPlaybackRate(slide);
   }, { once:true });
+  if(isMediaUrl(video.dataset.src)) video.dataset.src = storageUrlOf(video.dataset.src); // 止まったのが配るサーバーのせいかもしれないので、Supabase から読む
   video.src = video.dataset.src || video.currentSrc;
   video.play().catch(()=>{});
 }
@@ -3895,6 +4023,7 @@ function activateSlide(slide){
       if(slide.classList.contains('is-paused')) pauseZoneMeter(slide);
     }, { once:true });
   } else {
+    loadSlidePhotos(slide);
     runZoneMeter(slide, meter, Number(slide.dataset.duration) || IMAGE_DISPLAY_SECONDS, onComplete);
   }
   applySlideAudio(slide);
@@ -6450,7 +6579,8 @@ function newUuid(){
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 function postFileUrl(path){
-  return `${SUPABASE_URL}/storage/v1/object/public/${POST_BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}`;
+  const base = MEDIA_URL && mediaFailures < 3 ? MEDIA_URL : SUPABASE_URL + STORAGE_PUBLIC_PATH;
+  return `${base}/${path.split('/').map(encodeURIComponent).join('/')}`;
 }
 // 自分の投稿か（サーバーの投稿はアカウントIDで、端末の中だけの投稿は名前で見分ける）
 function isMyVideo(v){

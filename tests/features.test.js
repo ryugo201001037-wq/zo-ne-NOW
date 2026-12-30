@@ -549,6 +549,47 @@ const entry = (id, subject, minutes, daysAgo) => ({ id, subject, subjectOther: '
     await v.context.close();
   }
 
+  // ========== 写真の読み込み ==========
+  state.section = '写真の読み込み';
+  {
+    const w = await openApp(browser, { name: 'シャシン' });
+    const png = require('fs').readFileSync(require('path').join(__dirname, 'assets', 'p1.png'));
+    const asked = []; let failing = {}, gate = null;
+    await w.context.route('https://photos.test/**', async route => {
+      const n = new URL(route.request().url()).pathname.slice(1); asked.push(n);
+      if (gate && n === gate.n) await gate.wait;
+      if (failing[n] > 0) { failing[n]--; return route.abort(); }
+      return route.fulfill({ status: 200, contentType: 'image/png', body: png });
+    });
+    const until = async f => { for (let i = 0; i < 80; i++) { if (await f()) return true; await w.page.waitForTimeout(100); } return false; };
+    const states = () => w.page.evaluate(() => [...document.querySelectorAll('#feed .short-slide')].map(s => [...s.querySelectorAll('.short-media-image')].map(i => i.dataset.state || '-').join(' ')));
+    const shown = n => w.page.evaluate(n => getComputedStyle(document.querySelectorAll('#feed .short-slide')[0].querySelectorAll('.short-media-image')[n]).opacity, n);
+    let open; gate = { n: 'a0.png', wait: new Promise(r => { open = r; }) };
+    await w.page.evaluate(() => {
+      const base = VIDEOS[0];
+      ['a', 'b', 'c'].forEach((k, j) => VIDEOS.unshift({ ...base, id: 'ph-' + k, title: '写真' + k, mediaType: 'image', short: `https://photos.test/${k}0.png`, images: Array.from({ length: 12 }, (_, n) => `https://photos.test/${k}${n}.png`), musicId: null, cloud: false }));
+      openPostList(['ph-a', 'ph-b', 'ph-c'], 'ph-a', 'テスト', 'home');
+    });
+    await until(() => asked.includes('a1.png'));
+    await w.page.waitForTimeout(300);
+    check('写真12枚の投稿が3つ並んでも、読むのは今の2枚と、次の投稿の1枚目だけ', asked.slice().sort().join() === 'a0.png,a1.png,b0.png', asked.join());
+    check('届くまでは写真を見せない（途中の、下が黒い写真を出さない）', (await shown(0)) === '0');
+    open(); gate = null;
+    check('届いたら見せて、2枚先まで読む', await until(async () => (await states())[0].startsWith('done done done -')) && await until(async () => (await shown(0)) === '1'), JSON.stringify(await states()));
+    failing = { 'a3.png': 1, 'a7.png': 99 };
+    await w.page.evaluate(() => { const t = document.querySelector('#feed .photo-track'); t.scrollTo({ left: t.clientWidth * 3, behavior: 'instant' }); });
+    check('読み込みに失敗しても、自動で読み直す', await until(async () => (await states())[0].split(' ')[3] === 'done') && asked.filter(n => n === 'a3.png').length === 2, JSON.stringify(await states()));
+    await w.page.evaluate(() => { const t = document.querySelector('#feed .photo-track'); t.scrollTo({ left: t.clientWidth * 7, behavior: 'instant' }); });
+    const failed = await until(async () => (await states())[0].split(' ')[7] === 'failed');
+    const retry = await w.page.isVisible('#feed .short-slide:first-child .photo-page:nth-child(8) .photo-retry');
+    check('遠い写真は手放す', (await states())[0].split(' ').slice(0, 4).every(x => x === '-'), JSON.stringify(await states()));
+    failing = {};
+    await w.page.click('#feed .short-slide:first-child .photo-page:nth-child(8) .photo-retry');
+    check('何度も失敗したら「もう一度読み込む」を出し、押すと読める', failed && retry && await until(async () => (await states())[0].split(' ')[7] === 'done'), JSON.stringify(await states()));
+    check('エラーなし', !w.errors.length, w.errors.join(' / '));
+    await w.context.close();
+  }
+
   // ========== 記念キャラ ==========
   state.section = '記念キャラ';
   {

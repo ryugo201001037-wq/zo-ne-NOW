@@ -1,0 +1,8 @@
+{
+  "name": "zonenow-media",
+  "private": true,
+  "type": "module",
+  "description": "ゾーンNOWの動画・写真を配るサーバー（Cloudflare Workers + R2）",
+  "scripts": { "test": "node --test test/*.test.js" },
+  "devDependencies": { "wrangler": "4.146.0" }
+}

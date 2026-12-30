@@ -209,7 +209,7 @@ const { check, state, report } = createChecker();
   check('タップでまた再生できる', await page.$eval(s0, el => !el.classList.contains('is-paused') && !el.querySelector('video').paused));
 
   // 横長の動画・写真は、画面いっぱいに広げず（切らず）全体を見せる。縦長はいっぱいのまま
-  check('縦長の動画は画面いっぱい', await page.$eval(`${s0} video`, v => !v.classList.contains('fit-contain') && getComputedStyle(v).objectFit === 'cover'));
+  check('縦長の動画も、切らずに全体を見せる', await page.$eval(`${s0} video`, v => getComputedStyle(v).objectFit === 'contain'));
   const fs = require('fs');
   const fitResult = await evalq(async ({ video, image }) => {
     const toUrl = (b64, type) => URL.createObjectURL(new Blob([Uint8Array.from(atob(b64), ch => ch.charCodeAt(0))], { type }));
@@ -227,7 +227,7 @@ const { check, state, report } = createChecker();
     const img = is.querySelector('.short-media-image');
     await new Promise(r => { if (img.complete) r(); else img.addEventListener('load', r, { once: true }); setTimeout(r, 4000); });
     await new Promise(r => setTimeout(r, 50));
-    const result = { video: v.classList.contains('fit-contain') && getComputedStyle(v).objectFit === 'contain', image: img.classList.contains('fit-contain') && getComputedStyle(img).objectFit === 'contain', w: v.videoWidth, h: v.videoHeight };
+    const result = { video: getComputedStyle(v).objectFit === 'contain', image: getComputedStyle(img).objectFit === 'contain', w: v.videoWidth, h: v.videoHeight };
     box.remove();
     return result;
   }, { video: fs.readFileSync(A + 'landscape.webm').toString('base64'), image: fs.readFileSync(A + 'landscape.png').toString('base64') });

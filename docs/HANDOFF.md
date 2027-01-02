@@ -9,7 +9,7 @@
 | 版 | 場所 | 状態 |
 |---|---|---|
 | ウェブ版 | https://ryugo201001037-wq.github.io/zo-ne-NOW/app/ | 1.1.0 を公開中 |
-| iPhone版 | https://apps.apple.com/jp/app/id6830168140 | 1.1.0（ビルド29）を公開中 |
+| iPhone版 | https://apps.apple.com/jp/app/id6830168140 | 1.0.0 を公開中。1.1.0（ビルド29）を 12/30 に審査へ提出 |
 | Android版 | まだ公開していない | プロジェクトと試す用のAPKはできている |
 
 サイトのいちばん上（`/zo-ne-NOW/`）にある前のプロトタイプと、そのブランチ `claude/zonenow-mvp-short-video-gcjp2s` は触らない。
@@ -21,7 +21,7 @@
 | iPhone / Android | `ios/`・`android/`（Capacitor） | アプリ本体を包むだけ |
 | サーバー | Supabase。設計は `supabase/schema.sql` | ログイン（匿名）・投稿・記録・いいね・ファイル |
 | AIコーチ | `server/`（Cloudflare Workers → さくらのAI Engine） | 文字は gpt-oss-120b、写真は Qwen3-VL（だめなら gemma） |
-| 動画を配るサーバー | `media/`（Cloudflare Workers + R2） | 動画・写真を配る。使うかは `media.json` で決める（下の4） |
+| 動画を配るサーバー | `media/`（Cloudflare Workers + R2） | **公開済み・まだ使っていない**（下の4） |
 
 - 利用者のログインは、端末に保存された匿名アカウントだけ。アプリを消すと、元のアカウントに戻れない
 - ガチャ・記念キャラは端末の中だけにある
@@ -42,14 +42,18 @@
 - 鍵は GitHub の Secrets にだけ入れる。必要なものの名前は、各ワークフローの最初に書いてある
 
 ## 4. すぐ次にやること
-### ① R2 に切り替えたあとの様子を見る
-`media.json` の `url` で切り替えた。おかしければ空（`""`）に戻してマージすると、審査なしで元に戻る。手順は `docs/MEDIA.md`。
-1〜2週間は、Supabase の配信量が減っているか（月の上限は250GB）と、Cloudflare の Workers の回数（無料は1日10万回）を見る。今の値：
+### ① ウェブ版の音の修正をマージする
+作業ブランチ `claude/intelligent-davinci-7hdfse` に入っている。Safari で、1回タップしたあとは音つきで流れるはず（実機では未確認）。
+
+### ② 動画の配信を R2 に切り替える（1.1.0 が審査に通ってから・遅くとも1月10日ごろ）
+Supabase の配信量が、このままだと1月17日ごろに月の上限（250GB）に届く計算のため。手順は `docs/MEDIA.md`。
+`media.json` の `url` を次にしてマージするだけで、審査なしで切り替わる。空に戻せば元に戻る。
 ```
 { "url": "https://zonenow-media.now-ea0.workers.dev" }
 ```
+同じプルリクエストで `privacy.html` の Cloudflare の行に「投稿された動画・写真の配信」を足す。
 
-### ② Android版（Google Play）
+### ③ Android版（Google Play）
 手順は `docs/ANDROID.md`、入力する文は `store/play-listing.md`。署名用の鍵はまだない。12人以上・14日間のクローズドテストが必要。
 
 ## 5. そのあとの予定

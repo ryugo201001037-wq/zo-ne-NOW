@@ -712,9 +712,7 @@ function startFakeSupabase() {
   });
   check('フィードでは、次の2本までのみんなの動画を先読みする', await waitFor(() => fake.warmed.length === ahead), `${fake.warmed.length}本（${ahead}本のはず）`);
   // 配るサーバー（R2）に切り替えたとき。今はオフ（空）なので、設定で入れて確かめる
-  const mediaJson = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'media.json'), 'utf8')).url;
-  check('media.json のURLは、空か、アプリが受け付ける自分たちのサーバー', await op.evaluate(u => u === '' || safeMediaUrl(u) === u, mediaJson), mediaJson);
-  check('スイッチを読んでいないうちは、Supabaseから直接読む', await op.evaluate(() => MEDIA_URL === ''));
+  check('配るサーバーは、まだオフ（Supabaseから直接読む）', await op.evaluate(() => MEDIA_URL === '') && JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'media.json'), 'utf8')).url === '');
   // スイッチ（media.json）：審査なしで切り替えられる。自分たちのサーバー以外は使わない
   {
     const good = 'https://zonenow-media.example.workers.dev';

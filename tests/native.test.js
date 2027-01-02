@@ -47,6 +47,24 @@ async function open(browser, native, { reminderAsked = true, platform = 'ios' } 
   const app = await open(browser, true);
   const p = app.page;
   check('アプリでは、音つきで流すための準備はいらない（タップなしで流せる設定）', await p.evaluate(() => { document.body.click(); return SOUND_READY_MAX === 0 && soundReady.length === 0; }));
+  // 1.1.0 では、アプリでも動画の音が消えることがあった
+  const sound = await p.evaluate(async () => {
+    const tick = () => new Promise(r => setTimeout(r, 30));
+    const keep = currentSlide; if (keep) deactivateSlide(keep); currentSlide = null; await tick();
+    const slide = createSlide({ ...VIDEOS[0], id: 'native-sound', short: '/tests/assets/sample.webm', mediaType: 'video', musicId: null }); feedEl.appendChild(slide);
+    const v = slide.querySelector('video'); let paused = true, muted = true, ok = false, n = 0;
+    Object.defineProperties(v, { paused: { get: () => paused }, ended: { get: () => false }, muted: { get: () => muted, set: x => { muted = x; } } });
+    v.play = async () => { n++; if (!ok) throw Object.assign(new Error('x'), { name: 'NotAllowedError' }); paused = false; }; v.pause = () => { paused = true; };
+    currentSlide = slide; activateSlide(slide); await tick();
+    const first = { muted, blocked: soundBlocked, pausedShown: slide.classList.contains('is-paused') };
+    ok = true; checkVideoStall(); await tick(); const second = { playing: !paused, muted };
+    ok = false; paused = true; for (let i = 0; i < 6; i++) { checkVideoStall(); await tick(); }
+    const gaveUp = slide.classList.contains('is-paused'); ok = true; togglePause(slide); await tick(); const tap = { playing: !paused, muted };
+    deactivateSlide(slide); slide.remove(); currentSlide = keep; if (keep) activateSlide(keep);
+    return { first, second, gaveUp, tap };
+  });
+  check('アプリでは、流せないときも動画の音を消さず、音つきで流し直す', !sound.first.muted && !sound.first.blocked && !sound.first.pausedShown && sound.second.playing && !sound.second.muted, JSON.stringify(sound));
+  check('アプリで何度も流せないときは▶を出し、1回のタップで音つきで流れる', sound.gaveUp && sound.tap.playing && !sound.tap.muted, JSON.stringify(sound));
   check('アプリの中だと分かる', await p.evaluate(() => IS_NATIVE_APP === true));
   check('Service Workerは使わない', await p.evaluate(async () => !(await navigator.serviceWorker.getRegistration())));
   check('アプリの中では、App Storeやホーム画面に追加の案内は出さない', !(await p.$eval('#install-banner', el => el.classList.contains('show'))));

@@ -2564,7 +2564,7 @@ function updateNotifyBadges(){
 }
 
 // アプリのバージョン（iPhoneアプリの版を上げるときは ios の MARKETING_VERSION もそろえる）
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.1.1';
 
 // ---- どこで動いているか（ウェブ／iPhoneアプリ） ----
 // iPhoneアプリ（Capacitor）の中では window.Capacitor がある。ウェブ用の仕組み（Service Worker・ホーム画面に追加）は使わない
@@ -3839,6 +3839,9 @@ function resumeFeed(){ enterSlide(currentSlide); }
 // iPhoneは、音の出る動画が自動で流れるのを止めることがある（止めたことは知らされない場合もある）。
 // 止められたら、まず音なしで流し、次に画面をタップしたときに音を戻す。
 // 省電力モードなどで音なしでも流せないときは、▶を出して、1回のタップで流れるようにする
+// アプリは音つきで自動再生できる設定なので、音は絶対に消さない（1.1.0 では消していて、動画の音が出なくなった）。
+// 流せなければ何度か試し、だめなら▶を出す
+const PLAY_TRIES_NATIVE = 4;
 let soundBlocked = false;
 function playSlide(slide){
   const video = slide.querySelector('video');
@@ -3846,12 +3849,17 @@ function playSlide(slide){
   if(!started || !started.catch) return;
   started.catch(err=>{
     if(!err || err.name !== 'NotAllowedError' || !slide.classList.contains('is-active') || slide.classList.contains('is-paused')) return;
-    if(!video.muted){
+    if(IS_NATIVE_APP && (Number(slide.dataset.playFails) || 0) + 1 < PLAY_TRIES_NATIVE){
+      slide.dataset.playFails = String((Number(slide.dataset.playFails) || 0) + 1); // 次は checkVideoStall が流し直す
+      return;
+    }
+    if(!IS_NATIVE_APP && !video.muted){
       soundBlocked = true;
       if(!soundHintShown){ soundHintShown = true; showToast('画面をタップすると音が出ます'); }
       applySlideAudio(slide);
       playSlide(slide);
     } else if(video.paused){
+      delete slide.dataset.playFails;
       slide.classList.remove('is-loading');
       slide.dataset.blocked = '1';
       togglePause(slide);
@@ -4015,6 +4023,7 @@ function activateSlide(slide){
 
 function deactivateSlide(slide){
   if(!slide) return;
+  delete slide.dataset.playFails;
   slide.classList.remove('is-active', 'is-paused', 'is-loading', 'is-seeking');
   endVideoStartWatch(slide);
   meterStates.delete(slide);
